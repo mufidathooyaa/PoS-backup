@@ -274,6 +274,7 @@ class ProductController extends Controller
 
     // Ubah ambang stok rendah untuk produk ini di outlet tertentu.
     // Dibatasi permission manage_products di route — sesuai AC POSFR-11 "perubahan ambang dibatasi berdasarkan peran".
+    // SESUDAH
     public function updateStockMinimum(Request $request, string $id)
     {
         $outletId = OutletContext::resolve($request);
@@ -285,10 +286,17 @@ class ProductController extends Controller
             return response()->json(['message' => 'Validasi gagal', 'errors' => $validator->errors()], 422);
         }
 
-        $inventory = Inventory::where('product_id', $id)->where('outlet_id', $outletId)->first();
-        if (! $inventory) {
-            return response()->json(['message' => 'Stok produk ini belum diatur di outlet ini. Atur stok awal terlebih dahulu.'], 422);
+        $product = Product::where('outlet_id', $outletId)->find($id);
+        if (! $product) {
+            return response()->json(['message' => 'Produk tidak ditemukan'], 404);
         }
+
+        // Kalau produk ini belum pernah diatur stok awalnya di outlet ini, buatkan catatan
+        // dengan stok 0 — tetap bisa atur ambang minimum lebih dulu sebelum stok fisik datang.
+        $inventory = Inventory::firstOrCreate(
+            ['product_id' => $id, 'outlet_id' => $outletId],
+            ['stok_saat_ini' => 0, 'stok_minimum' => 0]
+        );
 
         $ambangLama = $inventory->stok_minimum;
         $inventory->update(['stok_minimum' => $request->stok_minimum]);

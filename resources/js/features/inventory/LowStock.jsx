@@ -42,18 +42,18 @@ export function LowStock() {
   });
 
   const saveThreshold = async (productId, value) => {
-    const stok_minimum = Number(value);
-    if (Number.isNaN(stok_minimum) || stok_minimum < 0) return;
-    setSavingId(productId);
-    try {
-      await api.post(`/products/${productId}/stock-minimum`, { stok_minimum });
-      toast("Ambang stok rendah diperbarui");
-      await loadData();
-    } catch (err) {
-      toast(err.message || "Gagal mengubah ambang stok", "danger");
-    } finally {
-      setSavingId(null);
-    }
+      const stok_minimum = Number(value);
+      if (Number.isNaN(stok_minimum) || stok_minimum < 0) return;
+      setSavingId(productId);
+      try {
+        await api.post(`/products/${productId}/stock-minimum`, { stok_minimum, outlet_id: activeOutlet?.id });
+        toast("Ambang stok rendah diperbarui");
+        await loadData();
+      } catch (err) {
+        toast(err.message || "Gagal mengubah ambang stok", "danger");
+      } finally {
+        setSavingId(null);
+      }
   };
 
   const exportCsv = async () => {
