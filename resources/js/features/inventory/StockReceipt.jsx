@@ -1,9 +1,11 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { ArrowDownToLine } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { api } from "../../lib/apiClient";
 
 export function StockReceipt() {
+  const { activeOutlet } = useAuth();
   const toast = useToast();
   const [catalog, setCatalog] = useState([]);
   const [history, setHistory] = useState([]);
@@ -12,9 +14,10 @@ export function StockReceipt() {
 
   const loadData = useCallback(async () => {
     try {
+      const outletId = activeOutlet?.id;
       const [catalogRes, movementsRes] = await Promise.all([
-        api.get("/catalog"),
-        api.get("/stock-movements", { jenis_pergerakan: "penerimaan" }),
+        api.get("/catalog", { outlet_id: outletId }),
+        api.get("/stock-movements", { jenis_pergerakan: "penerimaan", outlet_id: outletId }),
       ]);
       setCatalog(catalogRes.products);
       setHistory(movementsRes.movements.data);
@@ -23,7 +26,7 @@ export function StockReceipt() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, activeOutlet]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -37,6 +40,7 @@ export function StockReceipt() {
         jumlah: Number(fd.get("amount")),
         sumber: fd.get("supplier"),
         alasan: fd.get("note") || null,
+        outlet_id: activeOutlet?.id,
       });
       form.reset(); // pakai referensi yang sudah disimpan, bukan e.currentTarget
       toast("Penerimaan disimpan, stok diperbarui");

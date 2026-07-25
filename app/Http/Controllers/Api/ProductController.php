@@ -16,7 +16,8 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Product::with('category');
+        $outletId = OutletContext::resolve($request);
+        $query = Product::with('category')->where('outlet_id', $outletId);
 
         // Default: hanya tampilkan produk aktif, kecuali diminta eksplisit semua
         if (! $request->boolean('include_inactive')) {
@@ -39,9 +40,10 @@ class ProductController extends Controller
         return response()->json(['products' => $query->orderBy('nama')->get()]);
     }
 
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $product = Product::with('category')->find($id);
+        $outletId = OutletContext::resolve($request);
+        $product = Product::with('category')->where('outlet_id', $outletId)->find($id);
         if (! $product) {
             return response()->json(['message' => 'Produk tidak ditemukan'], 404);
         }
@@ -51,9 +53,11 @@ class ProductController extends Controller
 
     public function store(Request $request)
     {
+        $outletId = OutletContext::resolve($request);
+
         $validator = Validator::make($request->all(), [
-            'category_id' => 'required|integer|exists:categories,id',
-            'sku' => 'required|string|max:255|unique:products,sku',
+            'category_id' => 'required|integer',
+            'sku' => 'required|string|max:255',
             'barcode' => 'nullable|string|max:255',
             'nama' => 'required|string|max:255',
             'image_url' => 'nullable|string|max:255',
@@ -66,33 +70,47 @@ class ProductController extends Controller
             return response()->json(['message' => 'Validasi gagal', 'errors' => $validator->errors()], 422);
         }
 
-        // Cek barcode bentrok HANYA dengan produk yang masih aktif (sesuai desain reuse barcode)
+        // Kategori harus milik outlet yang sama — katalog tiap outlet benar-benar terpisah
+        $category = \App\Models\Category::where('id', $request->category_id)->where('outlet_id', $outletId)->first();
+        if (! $category) {
+            return response()->json(['message' => 'Validasi gagal', 'errors' => ['category_id' => ['Kategori tidak ditemukan di outlet ini']]], 422);
+        }
+
+        // SKU cuma perlu unik DI DALAM outlet ini, bukan lintas outlet
+        if (Product::where('outlet_id', $outletId)->where('sku', $request->sku)->exists()) {
+            return response()->json(['message' => 'Validasi gagal', 'errors' => ['sku' => ['SKU ini sudah dipakai di outlet ini']]], 422);
+        }
+
+        // Cek barcode bentrok HANYA dengan produk aktif lain DI OUTLET YANG SAMA (sesuai desain reuse barcode)
         if ($request->filled('barcode')) {
-            $conflict = Product::where('barcode', $request->barcode)
+            $conflict = Product::where('outlet_id', $outletId)
+                ->where('barcode', $request->barcode)
                 ->where('is_active', true)
                 ->exists();
             if ($conflict) {
-                return response()->json(['message' => 'Barcode ini sudah digunakan produk aktif lain'], 422);
+                return response()->json(['message' => 'Barcode ini sudah digunakan produk aktif lain di outlet ini'], 422);
             }
         }
 
-        $product = Product::create($request->only([
-            'category_id', 'sku', 'barcode', 'nama', 'image_url', 'unit', 'harga', 'track_stock',
-        ]));
+        $product = Product::create([
+            ...$request->only(['category_id', 'sku', 'barcode', 'nama', 'image_url', 'unit', 'harga', 'track_stock']),
+            'outlet_id' => $outletId,
+        ]);
 
         return response()->json(['message' => 'Produk berhasil dibuat', 'product' => $product], 201);
     }
 
     public function update(Request $request, string $id)
     {
-        $product = Product::find($id);
+        $outletId = OutletContext::resolve($request);
+        $product = Product::where('outlet_id', $outletId)->find($id);
         if (! $product) {
             return response()->json(['message' => 'Produk tidak ditemukan'], 404);
         }
 
         $validator = Validator::make($request->all(), [
-            'category_id' => 'sometimes|integer|exists:categories,id',
-            'sku' => 'sometimes|string|max:255|unique:products,sku,' . $id,
+            'category_id' => 'sometimes|integer',
+            'sku' => 'sometimes|string|max:255',
             'barcode' => 'nullable|string|max:255',
             'nama' => 'sometimes|string|max:255',
             'image_url' => 'nullable|string|max:255',
@@ -105,13 +123,28 @@ class ProductController extends Controller
             return response()->json(['message' => 'Validasi gagal', 'errors' => $validator->errors()], 422);
         }
 
+        if ($request->filled('category_id')) {
+            $category = \App\Models\Category::where('id', $request->category_id)->where('outlet_id', $outletId)->first();
+            if (! $category) {
+                return response()->json(['message' => 'Validasi gagal', 'errors' => ['category_id' => ['Kategori tidak ditemukan di outlet ini']]], 422);
+            }
+        }
+
+        if ($request->filled('sku') && $request->sku !== $product->sku) {
+            $skuConflict = Product::where('outlet_id', $outletId)->where('sku', $request->sku)->where('id', '!=', $product->id)->exists();
+            if ($skuConflict) {
+                return response()->json(['message' => 'Validasi gagal', 'errors' => ['sku' => ['SKU ini sudah dipakai di outlet ini']]], 422);
+            }
+        }
+
         if ($request->filled('barcode') && $request->barcode !== $product->barcode) {
-            $conflict = Product::where('barcode', $request->barcode)
+            $conflict = Product::where('outlet_id', $outletId)
+                ->where('barcode', $request->barcode)
                 ->where('is_active', true)
                 ->where('id', '!=', $product->id)
                 ->exists();
             if ($conflict) {
-                return response()->json(['message' => 'Barcode ini sudah digunakan produk aktif lain'], 422);
+                return response()->json(['message' => 'Barcode ini sudah digunakan produk aktif lain di outlet ini'], 422);
             }
         }
 
@@ -125,7 +158,8 @@ class ProductController extends Controller
     // "Hapus" = arsipkan, BUKAN delete permanen (sesuai POSFR-02)
     public function archive(Request $request, string $id)
     {
-        $product = Product::find($id);
+        $outletId = OutletContext::resolve($request);
+        $product = Product::where('outlet_id', $outletId)->find($id);
         if (! $product) {
             return response()->json(['message' => 'Produk tidak ditemukan'], 404);
         }
@@ -151,20 +185,22 @@ class ProductController extends Controller
 
     public function reactivate(Request $request, string $id)
     {
-        $product = Product::find($id);
+        $outletId = OutletContext::resolve($request);
+        $product = Product::where('outlet_id', $outletId)->find($id);
         if (! $product) {
             return response()->json(['message' => 'Produk tidak ditemukan'], 404);
         }
 
-        // Cek dulu apakah barcode-nya sekarang bentrok dengan produk aktif lain
+        // Cek dulu apakah barcode-nya sekarang bentrok dengan produk aktif lain DI OUTLET YANG SAMA
         if ($product->barcode) {
-            $conflict = Product::where('barcode', $product->barcode)
+            $conflict = Product::where('outlet_id', $outletId)
+                ->where('barcode', $product->barcode)
                 ->where('is_active', true)
                 ->where('id', '!=', $product->id)
                 ->exists();
             if ($conflict) {
                 return response()->json([
-                    'message' => 'Tidak bisa diaktifkan kembali: barcode sudah dipakai produk aktif lain',
+                    'message' => 'Tidak bisa diaktifkan kembali: barcode sudah dipakai produk aktif lain di outlet ini',
                 ], 422);
             }
         }
@@ -188,7 +224,8 @@ class ProductController extends Controller
     public function setInitialStock(Request $request, string $id)
     {
         $user = $request->user();
-        $product = Product::find($id);
+        $outletId = OutletContext::resolve($request);
+        $product = Product::where('outlet_id', $outletId)->find($id);
         if (! $product) {
             return response()->json(['message' => 'Produk tidak ditemukan'], 404);
         }
@@ -202,26 +239,26 @@ class ProductController extends Controller
         }
 
         $existing = Inventory::where('product_id', $product->id)
-            ->where('outlet_id', $user->outlet_id)
+            ->where('outlet_id', $outletId)
             ->first();
 
         if ($existing) {
             return response()->json([
-                'message' => 'Stok untuk produk ini di outlet Anda sudah pernah diatur. Gunakan endpoint penyesuaian stok, bukan set ulang.',
+                'message' => 'Stok untuk produk ini di outlet ini sudah pernah diatur. Gunakan endpoint penyesuaian stok, bukan set ulang.',
             ], 422);
         }
 
-        DB::transaction(function () use ($product, $user, $request) {
+        DB::transaction(function () use ($product, $user, $outletId, $request) {
             Inventory::create([
                 'product_id' => $product->id,
-                'outlet_id' => $user->outlet_id,
+                'outlet_id' => $outletId,
                 'stok_saat_ini' => $request->jumlah,
                 'stok_minimum' => $request->stok_minimum ?? 0,
             ]);
 
             StockMovement::create([
                 'product_id' => $product->id,
-                'outlet_id' => $user->outlet_id,
+                'outlet_id' => $outletId,
                 'user_id' => $user->id,
                 'jenis_pergerakan' => 'saldo_awal',
                 'jumlah' => $request->jumlah,
@@ -235,11 +272,11 @@ class ProductController extends Controller
         return response()->json(['message' => 'Stok awal berhasil diatur'], 201);
     }
 
-    // Ubah ambang stok rendah untuk produk ini di outlet user yang login.
+    // Ubah ambang stok rendah untuk produk ini di outlet tertentu.
     // Dibatasi permission manage_products di route — sesuai AC POSFR-11 "perubahan ambang dibatasi berdasarkan peran".
     public function updateStockMinimum(Request $request, string $id)
     {
-        $user = $request->user();
+        $outletId = OutletContext::resolve($request);
 
         $validator = Validator::make($request->all(), [
             'stok_minimum' => 'required|integer|min:0',
@@ -248,9 +285,9 @@ class ProductController extends Controller
             return response()->json(['message' => 'Validasi gagal', 'errors' => $validator->errors()], 422);
         }
 
-        $inventory = Inventory::where('product_id', $id)->where('outlet_id', $user->outlet_id)->first();
+        $inventory = Inventory::where('product_id', $id)->where('outlet_id', $outletId)->first();
         if (! $inventory) {
-            return response()->json(['message' => 'Stok produk ini belum diatur di outlet Anda. Atur stok awal terlebih dahulu.'], 422);
+            return response()->json(['message' => 'Stok produk ini belum diatur di outlet ini. Atur stok awal terlebih dahulu.'], 422);
         }
 
         $ambangLama = $inventory->stok_minimum;
@@ -317,25 +354,14 @@ class ProductController extends Controller
         ]);
     }
 
-    // Endpoint katalog untuk kasir — hanya produk aktif + stok di outlet kasir sendiri
+    // Endpoint katalog untuk kasir — produk & stok outlet kasir sendiri (atau outlet yang di-switch, khusus Admin)
     public function catalog(Request $request)
     {
-        $outletId = \App\Services\OutletContext::resolve($request);
+        $outletId = OutletContext::resolve($request);
 
         $query = Product::with('category')
+            ->where('outlet_id', $outletId)
             ->where('is_active', true);
-
-        if ($request->boolean('for_checkout')) {
-            // Produk yang tidak dilacak stoknya (mis. jasa, biaya tambahan) selalu tampil.
-            // Produk yang dilacak stoknya hanya tampil kalau outlet ini punya baris inventory-nya —
-            // ini yang bikin katalog per-outlet bisa beda (outlet baru tidak otomatis jual semua produk).
-            $query->where(function ($q) use ($outletId) {
-                $q->where('track_stock', false)
-                    ->orWhereHas('inventories', function ($sub) use ($outletId) {
-                        $sub->where('outlet_id', $outletId);
-                    });
-            });
-        }
 
         if ($request->filled('category_id')) {
             $query->where('category_id', $request->category_id);
@@ -351,7 +377,6 @@ class ProductController extends Controller
 
         $products = $query->orderBy('nama')->get();
 
-        // Gabungkan info stok sesuai outlet yang di-resolve (bisa outlet lain kalau Admin sedang switch)
         $inventories = Inventory::where('outlet_id', $outletId)
             ->whereIn('product_id', $products->pluck('id'))
             ->get()

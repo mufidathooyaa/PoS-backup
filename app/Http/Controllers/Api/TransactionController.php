@@ -334,7 +334,7 @@ class TransactionController extends Controller
         $itemsData = [];
 
         foreach ($request->items as $item) {
-            $product = Product::find($item['product_id']);
+            $product = Product::where('outlet_id', $user->outlet_id)->find($item['product_id']);
             if (! $product || ! $product->is_active) {
                 return response()->json(['message' => "Produk tidak ditemukan atau tidak aktif"], 422);
             }

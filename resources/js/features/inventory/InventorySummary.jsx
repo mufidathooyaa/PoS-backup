@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, ArrowDownToLine, Boxes, Package } from "lucide-react";
 import { Kpi } from "../../components/ui/Kpi";
+import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { formatIDR } from "../../mockData";
 import { api } from "../../lib/apiClient";
 
 export function InventorySummary() {
+  const { activeOutlet } = useAuth();
   const toast = useToast();
   const [catalog, setCatalog] = useState([]);
   const [receiptToday, setReceiptToday] = useState([]);
@@ -13,11 +15,13 @@ export function InventorySummary() {
 
   useEffect(() => {
     (async () => {
+      setLoading(true);
       try {
+        const outletId = activeOutlet?.id;
         const today = new Date().toISOString().slice(0, 10);
         const [catalogRes, movementsRes] = await Promise.all([
-          api.get("/catalog", { include_inactive: false }),
-          api.get("/stock-movements", { jenis_pergerakan: "penerimaan", tanggal: today }),
+          api.get("/catalog", { include_inactive: false, outlet_id: outletId }),
+          api.get("/stock-movements", { jenis_pergerakan: "penerimaan", tanggal: today, outlet_id: outletId }),
         ]);
         setCatalog(catalogRes.products);
         setReceiptToday(movementsRes.movements.data);
@@ -27,7 +31,7 @@ export function InventorySummary() {
         setLoading(false);
       }
     })();
-  }, [toast]);
+  }, [toast, activeOutlet]);
 
   if (loading) return <div className="p-6 text-sm text-slate-500">Memuat ringkasan...</div>;
 

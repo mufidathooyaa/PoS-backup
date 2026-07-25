@@ -14,6 +14,7 @@ class Product extends Model
     public $incrementing = false;
 
     protected $fillable = [
+        'outlet_id',
         'category_id',
         'sku',
         'barcode',
@@ -58,6 +59,11 @@ class Product extends Model
     public function category()
     {
         return $this->belongsTo(Category::class, 'category_id');
+    }
+
+    public function outlet()
+    {
+        return $this->belongsTo(Outlet::class, 'outlet_id');
     }
 
     public function inventories()

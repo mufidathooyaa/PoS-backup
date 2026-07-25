@@ -39,7 +39,8 @@ class StockMovementController extends Controller
     public function receipt(Request $request, string $id)
     {
         $user = $request->user();
-        $product = Product::find($id);
+        $outletId = \App\Services\OutletContext::resolve($request);
+        $product = Product::where('outlet_id', $outletId)->find($id);
         if (! $product) {
             return response()->json(['message' => 'Produk tidak ditemukan'], 404);
         }
@@ -53,16 +54,16 @@ class StockMovementController extends Controller
             return response()->json(['message' => 'Validasi gagal', 'errors' => $validator->errors()], 422);
         }
 
-        DB::transaction(function () use ($product, $user, $request) {
+        DB::transaction(function () use ($product, $user, $outletId, $request) {
             $inventory = Inventory::where('product_id', $product->id)
-                ->where('outlet_id', $user->outlet_id)
+                ->where('outlet_id', $outletId)
                 ->lockForUpdate()
                 ->first();
 
             if (! $inventory) {
                 $inventory = Inventory::create([
                     'product_id' => $product->id,
-                    'outlet_id' => $user->outlet_id,
+                    'outlet_id' => $outletId,
                     'stok_saat_ini' => 0,
                     'stok_minimum' => 0,
                 ]);
@@ -70,7 +71,7 @@ class StockMovementController extends Controller
 
             StockMovement::create([
                 'product_id' => $product->id,
-                'outlet_id' => $user->outlet_id,
+                'outlet_id' => $outletId,
                 'user_id' => $user->id,
                 'jenis_pergerakan' => 'penerimaan',
                 'jumlah' => $request->jumlah,
@@ -91,7 +92,7 @@ class StockMovementController extends Controller
     public function adjustment(Request $request, string $id)
     {
         $user = $request->user();
-        $product = Product::find($id);
+        $product = Product::where('outlet_id', $user->outlet_id)->find($id);
         if (! $product) {
             return response()->json(['message' => 'Produk tidak ditemukan'], 404);
         }

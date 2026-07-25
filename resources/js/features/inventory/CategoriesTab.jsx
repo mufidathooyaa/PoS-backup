@@ -1,11 +1,13 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { Check, ChevronDown, ChevronRight, Plus, SlidersHorizontal, X } from "lucide-react";
 import { Status } from "../../components/ui/Status";
+import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { formatIDR } from "../../mockData";
 import { api } from "../../lib/apiClient";
 
 export function CategoriesTab() {
+  const { activeOutlet } = useAuth();
   const toast = useToast();
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
@@ -17,9 +19,10 @@ export function CategoriesTab() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
+      const outletId = activeOutlet?.id;
       const [catRes, prodRes] = await Promise.all([
-        api.get("/categories"),
-        api.get("/products", { include_inactive: true }),
+        api.get("/categories", { outlet_id: outletId }),
+        api.get("/products", { include_inactive: true, outlet_id: outletId }),
       ]);
       setCategories(catRes.categories);
       setProducts(prodRes.products);
@@ -28,7 +31,7 @@ export function CategoriesTab() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, activeOutlet]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -41,7 +44,7 @@ export function CategoriesTab() {
     if (!name.trim()) return;
     setSubmitting(true);
     try {
-      await api.post("/categories", { nama: name.trim() });
+      await api.post("/categories", { nama: name.trim(), outlet_id: activeOutlet?.id });
       setName("");
       toast("Kategori ditambahkan");
       await loadData();
@@ -55,7 +58,7 @@ export function CategoriesTab() {
   const toggleActive = async (c, e) => {
     e.stopPropagation(); // supaya klik tombol tidak ikut memicu expand/collapse
     try {
-      await api.post(`/categories/${c.id}/toggle-active`);
+      await api.post(`/categories/${c.id}/toggle-active`, { outlet_id: activeOutlet?.id });
       toast("Status kategori diperbarui");
       await loadData();
     } catch (err) {

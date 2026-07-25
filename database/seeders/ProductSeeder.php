@@ -11,11 +11,11 @@ use Illuminate\Database\Seeder;
 class ProductSeeder extends Seeder
 {
     public function run(): void
-    {
-        $makanan = Category::where('nama', 'Makanan')->firstOrFail();
-        $minuman = Category::where('nama', 'Minuman')->firstOrFail();
+    {   
         $outlet = Outlet::firstOrFail();
-
+        $makanan = Category::where('nama', 'Makanan')->where('outlet_id', $outlet->id)->firstOrFail();
+        $minuman = Category::where('nama', 'Minuman')->where('outlet_id', $outlet->id)->firstOrFail();
+        
         $products = [
             [
                 'category_id' => $makanan->id,
@@ -49,9 +49,10 @@ class ProductSeeder extends Seeder
         foreach ($products as $data) {
             $stokAwal = $data['stok_awal'];
             unset($data['stok_awal']);
+            $data['outlet_id'] = $outlet->id;
 
             $product = Product::firstOrCreate(
-                ['sku' => $data['sku']],
+                ['sku' => $data['sku'], 'outlet_id' => $outlet->id],
                 $data
             );
 

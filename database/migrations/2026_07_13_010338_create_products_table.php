@@ -14,6 +14,7 @@ return new class extends Migration
         Schema::create('products', function (Blueprint $table) {
             $table->uuid('id')->primary();
 
+            $table->uuid('outlet_id');
             $table->foreignId('category_id')->constrained('categories')->onDelete('cascade');
 
             $table->string('sku');
@@ -26,11 +27,13 @@ return new class extends Migration
             $table->boolean('is_active')->default(true);
             $table->boolean('track_stock')->default(true);
 
-            $table->string('active_barcode')->nullable()->unique();
+            $table->string('active_barcode')->nullable();
 
             $table->timestamps();
 
-            $table->unique('sku');
+            $table->foreign('outlet_id')->references('id')->on('outlets')->cascadeOnDelete();
+            $table->unique(['outlet_id', 'sku']);
+            $table->unique(['outlet_id', 'active_barcode']);
         });
     }
 

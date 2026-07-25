@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { Archive, CheckCircle2, Pencil, Plus } from "lucide-react";
 import { Modal } from "../../components/ui/Modal";
 import { Status } from "../../components/ui/Status";
+import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { formatIDR } from "../../mockData";
 import { api } from "../../lib/apiClient";
@@ -9,6 +10,7 @@ import { ScanBarcode } from "lucide-react";
 import { BarcodeScannerModal } from "../../components/ui/BarcodeScannerModal";
 
 export function ProductsTab() {
+    const { activeOutlet } = useAuth();
     const toast = useToast();
     const [products, setProducts] = useState([]);
     const [stockMap, setStockMap] = useState({});
@@ -22,10 +24,11 @@ export function ProductsTab() {
     const loadData = useCallback(async () => {
         setLoading(true);
         try {
+            const outletId = activeOutlet?.id;
             const [productsRes, catalogRes, categoriesRes] = await Promise.all([
-                api.get("/products", { include_inactive: true }),
-                api.get("/catalog"),
-                api.get("/categories"),
+                api.get("/products", { include_inactive: true, outlet_id: outletId }),
+                api.get("/catalog", { outlet_id: outletId }),
+                api.get("/categories", { outlet_id: outletId }),
             ]);
             setProducts(productsRes.products);
             setCategories(categoriesRes.categories);
@@ -39,7 +42,7 @@ export function ProductsTab() {
         } finally {
             setLoading(false);
         }
-    }, [toast]);
+    }, [toast, activeOutlet]);
 
     useEffect(() => {
         loadData();
@@ -57,6 +60,7 @@ export function ProductsTab() {
             unit: fd.get("unit"),
             harga: Number(fd.get("harga")),
             track_stock: true,
+            outlet_id: activeOutlet?.id,
         };
         try {
             if (modal?.id) {
@@ -68,7 +72,7 @@ export function ProductsTab() {
                 if (stokAwal > 0) {
                     await api.post(
                         `/products/${res.product.id}/initial-stock`,
-                        { jumlah: stokAwal },
+                        { jumlah: stokAwal, outlet_id: activeOutlet?.id },
                     );
                 }
                 toast("Produk berhasil dibuat");
@@ -84,7 +88,7 @@ export function ProductsTab() {
 
     const archive = async (p) => {
         try {
-            await api.post(`/products/${p.id}/archive`);
+            await api.post(`/products/${p.id}/archive`, { outlet_id: activeOutlet?.id });
             toast("Produk diarsipkan");
             await loadData();
         } catch (err) {
@@ -94,7 +98,7 @@ export function ProductsTab() {
 
     const reactivate = async (p) => {
         try {
-            await api.post(`/products/${p.id}/reactivate`);
+            await api.post(`/products/${p.id}/reactivate`, { outlet_id: activeOutlet?.id });
             toast("Produk diaktifkan kembali");
             await loadData();
         } catch (err) {
@@ -129,7 +133,15 @@ export function ProductsTab() {
                     </div>
                     <button
                         className="btn-primary"
-                        onClick={() => setModal({})}
+                        disabled={categories.length === 0}
+                        title={categories.length === 0 ? "Buat kategori dulu di tab Kategori sebelum menambah produk" : undefined}
+                        onClick={() => {
+                            if (categories.length === 0) {
+                                toast("Outlet ini belum punya kategori. Buat kategori dulu di tab \"Kategori\".", "danger");
+                                return;
+                            }
+                            setModal({});
+                        }}
                     >
                         <Plus size={15} />
                         Tambah Produk

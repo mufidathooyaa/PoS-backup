@@ -13,9 +13,13 @@ return new class extends Migration
     {
         Schema::create('categories', function (Blueprint $table) {
             $table->id();
-            $table->string('nama')->unique();
+            $table->uuid('outlet_id');
+            $table->string('nama');
             $table->boolean('is_active')->default(true);
             $table->timestamps();
+
+            $table->foreign('outlet_id')->references('id')->on('outlets')->cascadeOnDelete();
+            $table->unique(['outlet_id', 'nama']);
         });
     }
 

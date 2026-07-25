@@ -12,6 +12,7 @@ class Category extends Model
     protected $table = 'categories';
 
     protected $fillable = [
+        'outlet_id',
         'nama',
         'is_active',
     ];
@@ -19,4 +20,9 @@ class Category extends Model
     protected $casts = [
         'is_active' => 'boolean',
     ];
+
+    public function outlet()
+    {
+        return $this->belongsTo(Outlet::class, 'outlet_id');
+    }
 }
