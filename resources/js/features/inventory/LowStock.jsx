@@ -22,7 +22,7 @@ export function LowStock() {
       const lowStockParams = isAdmin ? { outlet_id: activeOutlet?.id } : {};
       const [lowStockRes, catalogRes] = await Promise.all([
         api.get("/inventory/low-stock", lowStockParams),
-        api.get("/catalog"),
+        api.get("/catalog", { outlet_id: activeOutlet?.id }),
       ]);
       setLowStockList(lowStockRes.produk);
       setCatalog(catalogRes.products.filter((p) => p.track_stock));

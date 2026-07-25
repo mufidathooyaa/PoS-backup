@@ -92,7 +92,8 @@ class StockMovementController extends Controller
     public function adjustment(Request $request, string $id)
     {
         $user = $request->user();
-        $product = Product::where('outlet_id', $user->outlet_id)->find($id);
+        $outletId = \App\Services\OutletContext::resolve($request);
+        $product = Product::where('outlet_id', $outletId)->find($id);
         if (! $product) {
             return response()->json(['message' => 'Produk tidak ditemukan'], 404);
         }
@@ -106,12 +107,12 @@ class StockMovementController extends Controller
         }
 
         $inventory = Inventory::where('product_id', $product->id)
-            ->where('outlet_id', $user->outlet_id)
+            ->where('outlet_id', $outletId)
             ->lockForUpdate()
             ->first();
 
         if (! $inventory) {
-            return response()->json(['message' => 'Stok produk ini belum terdaftar di outlet Anda'], 422);
+            return response()->json(['message' => 'Stok produk ini belum terdaftar di outlet ini'], 422);
         }
 
         $selisih = $request->stok_fisik - $inventory->stok_saat_ini;
@@ -122,10 +123,10 @@ class StockMovementController extends Controller
 
         $isAdmin = $user->role && $user->role->nama_peran === 'Admin';
 
-        $movement = DB::transaction(function () use ($product, $user, $request, $inventory, $selisih, $isAdmin) {
+        $movement = DB::transaction(function () use ($product, $user, $outletId, $request, $inventory, $selisih, $isAdmin) {
             $movement = StockMovement::create([
                 'product_id' => $product->id,
-                'outlet_id' => $user->outlet_id,
+                'outlet_id' => $outletId,
                 'user_id' => $user->id,
                 'approved_by_user_id' => $isAdmin ? $user->id : null,
                 'jenis_pergerakan' => 'penyesuaian',
@@ -162,10 +163,8 @@ class StockMovementController extends Controller
 
     public function pendingAdjustments(Request $request)
     {
-        $user = $request->user();
-
         $movements = StockMovement::with('product', 'user')
-            ->where('outlet_id', $user->outlet_id)
+            ->where('outlet_id', \App\Services\OutletContext::resolve($request))
             ->where('jenis_pergerakan', 'penyesuaian')
             ->where('status', 'pending')
             ->orderByDesc('timestamp')
@@ -246,15 +245,16 @@ class StockMovementController extends Controller
         }
 
         $isAdmin = $user->role && $user->role->nama_peran === 'Admin';
+        $outletId = \App\Services\OutletContext::resolve($request);
         $sessionId = (string) Str::uuid();
 
         $hasilPenyesuaian = [];
         $jumlahSesuai = 0;
 
-        DB::transaction(function () use ($request, $user, $isAdmin, $sessionId, &$hasilPenyesuaian, &$jumlahSesuai) {
+        DB::transaction(function () use ($request, $user, $outletId, $isAdmin, $sessionId, &$hasilPenyesuaian, &$jumlahSesuai) {
             foreach ($request->items as $item) {
                 $inventory = Inventory::where('product_id', $item['product_id'])
-                    ->where('outlet_id', $user->outlet_id)
+                    ->where('outlet_id', $outletId)
                     ->lockForUpdate()
                     ->first();
 
@@ -271,7 +271,7 @@ class StockMovementController extends Controller
 
                 $movement = StockMovement::create([
                     'product_id' => $item['product_id'],
-                    'outlet_id' => $user->outlet_id,
+                    'outlet_id' => $outletId,
                     'user_id' => $user->id,
                     'approved_by_user_id' => $isAdmin ? $user->id : null,
                     'jenis_pergerakan' => 'penyesuaian',

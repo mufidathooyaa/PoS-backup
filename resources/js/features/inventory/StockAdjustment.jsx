@@ -5,7 +5,7 @@ import { useToast } from "../../context/ToastContext";
 import { api } from "../../lib/apiClient";
 
 export function StockAdjustment() {
-  const { user } = useAuth();
+  const { user, activeOutlet } = useAuth();
   const toast = useToast();
   const isAdmin = user.role === "Admin";
 
@@ -21,14 +21,15 @@ export function StockAdjustment() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const catalogRes = await api.get("/catalog");
+      const outletId = activeOutlet?.id;
+      const catalogRes = await api.get("/catalog", { outlet_id: outletId });
       setCatalog(catalogRes.products);
       setProductId((prev) => prev || catalogRes.products[0]?.id || "");
       const p = catalogRes.products.find((x) => x.id === (productId || catalogRes.products[0]?.id));
       setSystemStock(p?.stok_tersedia ?? 0);
 
       if (isAdmin) {
-        const pendingRes = await api.get("/stock-adjustments/pending");
+        const pendingRes = await api.get("/stock-adjustments/pending", { outlet_id: outletId });
         setPending(pendingRes.pending);
       }
     } catch (err) {
@@ -37,7 +38,7 @@ export function StockAdjustment() {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toast, isAdmin]);
+  }, [toast, isAdmin, activeOutlet]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -58,6 +59,7 @@ export function StockAdjustment() {
       const res = await api.post(`/products/${productId}/stock-adjustment`, {
         stok_fisik: Number(physical),
         alasan: reason,
+        outlet_id: activeOutlet?.id,
       });
       toast(res.message);
       setPhysical("");
@@ -72,7 +74,7 @@ export function StockAdjustment() {
 
   const approve = async (id) => {
     try {
-      await api.post(`/stock-movements/${id}/approve`);
+      await api.post(`/stock-movements/${id}/approve`, { outlet_id: activeOutlet?.id });
       toast("Penyesuaian disetujui dan stok diperbarui");
       await loadData();
     } catch (err) {
@@ -82,7 +84,7 @@ export function StockAdjustment() {
 
   const reject = async (id) => {
     try {
-      await api.post(`/stock-movements/${id}/reject`);
+      await api.post(`/stock-movements/${id}/reject`, { outlet_id: activeOutlet?.id });
       toast("Pengajuan ditolak");
       await loadData();
     } catch (err) {

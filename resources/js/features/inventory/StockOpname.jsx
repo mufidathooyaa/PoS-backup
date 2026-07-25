@@ -1,9 +1,11 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { ClipboardList, Search } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { api } from "../../lib/apiClient";
 
 export function StockOpname() {
+  const { activeOutlet } = useAuth();
   const toast = useToast();
   const [catalog, setCatalog] = useState([]);
   const [search, setSearch] = useState("");
@@ -16,14 +18,14 @@ export function StockOpname() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.get("/catalog");
+      const res = await api.get("/catalog", { outlet_id: activeOutlet?.id });
       setCatalog(res.products.filter((p) => p.track_stock));
     } catch (err) {
       toast(err.message || "Gagal memuat katalog produk", "danger");
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, activeOutlet]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -50,6 +52,7 @@ export function StockOpname() {
       const payload = {
         catatan_sesi: catatanSesi,
         items: itemsToSubmit.map(([product_id, stok_fisik]) => ({ product_id, stok_fisik: Number(stok_fisik) })),
+        outlet_id: activeOutlet?.id,
       };
       const res = await api.post("/stock-opname", payload);
       toast(res.message);
