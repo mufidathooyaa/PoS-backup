@@ -17,9 +17,9 @@ class ShiftController extends Controller
     {
         $user = $request->user();
 
-        if ($user->role && $user->role->nama_peran === 'Admin') {
+        if ($user->isManagerial()) {
             return response()->json([
-                'message' => 'Admin tidak perlu membuka shift; silakan tinjau penutupan kasir.',
+                'message' => 'Admin/Supervisor tidak perlu membuka shift; silakan tinjau penutupan kasir.',
             ], 403);
         }
 
@@ -52,9 +52,9 @@ class ShiftController extends Controller
     {
         $user = $request->user();
 
-        if ($user->role && $user->role->nama_peran === 'Admin') {
+        if ($user->isManagerial()) {
             return response()->json([
-                'message' => 'Admin tidak perlu menutup shift; silakan tinjau penutupan kasir.',
+                'message' => 'Admin/Supervisor tidak perlu menutup shift; silakan tinjau penutupan kasir.',
             ], 403);
         }
 
@@ -137,8 +137,8 @@ class ShiftController extends Controller
 
         $query = Shift::with('user.role', 'approvedBy')->orderByDesc('waktu_buka');
 
-        // Admin bisa lihat semua kasir di outletnya; selain admin hanya lihat shift miliknya sendiri
-        if ($user->role && $user->role->nama_peran === 'Admin') {
+        // Admin/Supervisor bisa lihat semua kasir di outletnya; selain itu hanya lihat shift miliknya sendiri
+        if ($user->isManagerial()) {
             $query->where('outlet_id', \App\Services\OutletContext::resolve($request))
                 ->whereHas('user.role', fn ($q) => $q->where('nama_peran', 'Kasir'));
         } else {
@@ -164,9 +164,9 @@ class ShiftController extends Controller
         $query = Shift::with('user.role', 'approvedBy')
             ->where('status', 'OPEN');
 
-        // Jika Admin, cari shift siapapun yang terbuka di outlet ini.
+        // Jika Admin/Supervisor, cari shift siapapun yang terbuka di outlet ini.
         // Jika bukan, cari HANYA shift milik user itu sendiri.
-        if ($user->role && $user->role->nama_peran === 'Admin') {
+        if ($user->isManagerial()) {
             $query->where('outlet_id', \App\Services\OutletContext::resolve($request));
         } else {
             $query->where('user_id', $user->id);

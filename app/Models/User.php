@@ -52,4 +52,11 @@ class User extends Authenticatable
     {
         return $this->belongsTo(Role::class, 'role_id');
     }
+
+    // Admin & Supervisor sama-sama "mengawasi", bukan mengoperasikan kasir/menyesuaikan stok
+    // sendiri — dipakai di berbagai tempat buat cek "boleh lihat semua data outlet" vs "cuma milik sendiri".
+    public function isManagerial(): bool
+    {
+        return in_array($this->role?->nama_peran, ['Admin', 'Supervisor']);
+    }
 }

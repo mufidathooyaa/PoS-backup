@@ -28,5 +28,24 @@ class RolePermissionSeeder extends Seeder
             'role_id' => $operator->id,
             'permission_id' => $adjustStock->id,
         ]);
+
+        // Supervisor (PRD 2.1): "Menyetujui tindakan terlindungi, menangani retur,
+        // meninjau exception, dan menutup shift" — TIDAK termasuk kelola katalog/pengguna/outlet/laporan.
+        $supervisor = Role::where('nama_peran', 'Supervisor')->firstOrFail();
+        $supervisorPermissions = Permission::whereIn('nama_izin', [
+            'approve_void',
+            'approve_refund',
+            'approve_stock_adjustment',
+            'review_shift_variance',
+            'override_price',
+            'view_audit_logs',
+        ])->pluck('id');
+
+        foreach ($supervisorPermissions as $permId) {
+            DB::table('role_permissions')->insertOrIgnore([
+                'role_id' => $supervisor->id,
+                'permission_id' => $permId,
+            ]);
+        }
     }
 }

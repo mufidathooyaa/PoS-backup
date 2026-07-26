@@ -8,6 +8,8 @@ export function StockAdjustment() {
   const { user, activeOutlet } = useAuth();
   const toast = useToast();
   const isAdmin = user.role === "Admin";
+  const isSupervisor = user.role === "Supervisor";
+  const isManagerial = isAdmin || isSupervisor;
 
   const [catalog, setCatalog] = useState([]);
   const [pending, setPending] = useState([]);
@@ -28,7 +30,7 @@ export function StockAdjustment() {
       const p = catalogRes.products.find((x) => x.id === (productId || catalogRes.products[0]?.id));
       setSystemStock(p?.stok_tersedia ?? 0);
 
-      if (isAdmin) {
+      if (isManagerial) {
         const pendingRes = await api.get("/stock-adjustments/pending", { outlet_id: outletId });
         setPending(pendingRes.pending);
       }
@@ -38,7 +40,7 @@ export function StockAdjustment() {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toast, isAdmin, activeOutlet]);
+  }, [toast, isManagerial, activeOutlet]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -96,6 +98,7 @@ export function StockAdjustment() {
 
   return (
     <div className="grid grid-cols-12 gap-3">
+      {!isSupervisor && (
       <div className="card col-span-5 p-4">
         <h3 className="text-sm font-bold">Penyesuaian Stok</h3>
         <div className="mt-4 space-y-4">
@@ -114,9 +117,10 @@ export function StockAdjustment() {
           )}
         </div>
       </div>
+      )}
 
-      <div className="card col-span-7 p-4">
-        {isAdmin ? (
+      <div className={isSupervisor ? "card col-span-12 p-4" : "card col-span-7 p-4"}>
+        {isManagerial ? (
           <>
             <div className="flex items-center gap-2"><ClipboardCheck size={18} className="text-amber-600" /><h3 className="text-sm font-bold">Menunggu Persetujuan ({pending.length})</h3></div>
             <div className="mt-4 space-y-2">

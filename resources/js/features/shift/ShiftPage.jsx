@@ -28,20 +28,21 @@ export function ShiftPage() {
     const [error, setError] = useState("");
     const [submitting, setSubmitting] = useState(false);
 
+    const isManagerial = user?.role === "Admin" || user?.role === "Supervisor";
+
     const loadData = useCallback(async () => {
         setLoading(true);
         try {
-            const isAdmin = user?.role === "Admin";
             const [listRes] = await Promise.all([
                 api.get(
                     "/shifts",
-                    isAdmin ? { outlet_id: activeOutlet?.id } : {},
+                    isManagerial ? { outlet_id: activeOutlet?.id } : {},
                 ),
             ]);
             setShiftList(listRes.shifts);
 
-            // Jika yang login Admin, tarik juga data shift yang pending review
-            if (user?.role === "Admin") {
+            // Kalau yang login Admin/Supervisor, tarik juga data shift yang pending review
+            if (isManagerial) {
                 const pendingRes = await api.get("/shifts/pending-review");
                 setPendingReviews(pendingRes.shifts);
             }
@@ -150,12 +151,12 @@ export function ShiftPage() {
             <PageHeader
                 title="Shift"
                 subtitle={
-                    user.role === "Admin"
+                    isManagerial
                         ? "Pantau penutupan shift kasir"
                         : "Kelola shift kasir Anda"
                 }
                 actions={
-                    user.role === "Admin" ? null : (
+                    isManagerial ? null : (
                         <button
                             className={open ? "btn-danger" : "btn-primary"}
                             onClick={() => {
@@ -173,7 +174,7 @@ export function ShiftPage() {
                 <Kpi
                     icon={Clock3}
                     label={
-                        user.role === "Admin"
+                        isManagerial
                             ? "Status Shift Outlet"
                             : "Status Shift Saya"
                     }
@@ -181,7 +182,7 @@ export function ShiftPage() {
                     note={
                         open
                             ? `Dibuka ${new Date(currentShift.waktu_buka).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`
-                            : user.role === "Admin"
+                            : isManagerial
                               ? "Admin hanya meninjau penutupan shift kasir"
                               : "Buka shift untuk mulai transaksi"
                     }
@@ -210,8 +211,8 @@ export function ShiftPage() {
                 />
             </div>
 
-            {/* WIDGET KHUSUS ADMIN: SHIFT MENUNGGU TINJAUAN */}
-            {user.role === "Admin" && pendingReviews.length > 0 && (
+            {/* WIDGET UNTUK ADMIN & SUPERVISOR: SHIFT MENUNGGU TINJAUAN */}
+            {isManagerial && (
                 <div className="card mt-3 overflow-hidden border border-red-200">
                     <div className="flex items-center gap-2 bg-red-50 p-4 text-red-700">
                         <AlertTriangle size={18} />
@@ -219,6 +220,9 @@ export function ShiftPage() {
                             Menunggu Tinjauan Selisih ({pendingReviews.length})
                         </h3>
                     </div>
+                    {pendingReviews.length === 0 ? (
+                        <p className="bg-white p-4 text-center text-xs text-slate-400">Tidak ada shift yang perlu ditinjau</p>
+                    ) : (
                     <table className="w-full bg-white">
                         <thead className="table-head">
                             <tr>
@@ -275,6 +279,7 @@ export function ShiftPage() {
                             ))}
                         </tbody>
                     </table>
+                    )}
                 </div>
             )}
 
@@ -282,7 +287,7 @@ export function ShiftPage() {
             <div className="card mt-3 overflow-hidden">
                 <div className="p-4">
                     <h3 className="text-sm font-bold">
-                        {user.role === "Admin"
+                        {isManagerial
                             ? "Shift Hari Ini"
                             : "Riwayat Shift Saya"}
                     </h3>

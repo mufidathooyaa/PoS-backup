@@ -25,12 +25,12 @@ export default function App() {
       <Route path="/dashboard" element={<ProtectedRoute allowed={["Admin"]}><Dashboard/></ProtectedRoute>}/>
       <Route path="/outlet" element={<ProtectedRoute allowed={["Admin"]}><OutletsPage/></ProtectedRoute>}/>
       <Route path="/pengguna-role" element={<ProtectedRoute allowed={["Admin"]}><UsersPage/></ProtectedRoute>}/>
-      <Route path="/shift" element={<ProtectedRoute allowed={["Admin","Kasir"]}><ShiftPage/></ProtectedRoute>}/>
-      <Route path="/transaksi" element={<ProtectedRoute allowed={["Admin","Kasir"]}><TransactionsPage/></ProtectedRoute>}/>
+      <Route path="/shift" element={<ProtectedRoute allowed={["Admin","Supervisor","Kasir"]}><ShiftPage/></ProtectedRoute>}/>
+      <Route path="/transaksi" element={<ProtectedRoute allowed={["Admin","Supervisor","Kasir"]}><TransactionsPage/></ProtectedRoute>}/>
       <Route path="/transaksi/kasir" element={<ProtectedRoute allowed={["Admin","Kasir"]}><CashierPage/></ProtectedRoute>}/>
       <Route path="/laporan" element={<ProtectedRoute allowed={["Admin"]}><ReportsPage/></ProtectedRoute>}/>
-      <Route path="/inventaris" element={<ProtectedRoute allowed={["Admin","Operator Inventaris"]}><InventoryPage/></ProtectedRoute>}/>
-      <Route path="/audit-log" element={<ProtectedRoute allowed={["Admin"]}><AuditLogPage/></ProtectedRoute>}/>
+      <Route path="/inventaris" element={<ProtectedRoute allowed={["Admin","Supervisor","Operator Inventaris"]}><InventoryPage/></ProtectedRoute>}/>
+      <Route path="/audit-log" element={<ProtectedRoute allowed={["Admin","Supervisor"]}><AuditLogPage/></ProtectedRoute>}/>
       <Route path="/observability" element={<ProtectedRoute allowed={["Admin"]}><ObservabilityPage/></ProtectedRoute>}/>
       <Route path="/unauthorized" element={<Unauthorized/>}/>
       <Route index element={<NavigateToHome/>}/>

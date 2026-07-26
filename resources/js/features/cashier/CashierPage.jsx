@@ -576,7 +576,7 @@ export function CashierPage() {
         </div>
       </Modal>
 
-      <Modal open={!!overrideTarget} title={overrideStep === "input" ? "Ubah Harga Item" : "Otorisasi Admin"} onClose={() => setOverrideTarget(null)} width="max-w-sm">
+      <Modal open={!!overrideTarget} title={overrideStep === "input" ? "Ubah Harga Item" : "Otorisasi Admin/Supervisor"} onClose={() => setOverrideTarget(null)} width="max-w-sm">
         {overrideStep === "input" ? (
           <form onSubmit={submitOverrideStepOne}>
             <p className="text-xs text-slate-500">Harga saat ini: <b>{overrideTarget && formatIDR(overrideTarget.harga)}</b></p>
@@ -590,8 +590,8 @@ export function CashierPage() {
         ) : (
           <form onSubmit={submitOverrideAuth}>
             <div className="rounded-lg bg-amber-50 p-3 text-xs text-amber-700">Perubahan harga memerlukan otorisasi Admin/Supervisor. Minta Admin memasukkan kredensialnya di sini.</div>
-            <div className="mt-3"><label className="label">Username atau Email Admin</label><input className="input" value={overrideAdminLogin} onChange={(e) => setOverrideAdminLogin(e.target.value)} /></div>
-            <div className="mt-3"><label className="label">Password Admin</label><PasswordInput value={overrideAdminPassword} onChange={(e) => setOverrideAdminPassword(e.target.value)} /></div>
+            <div className="mt-3"><label className="label">Username atau Email Admin/Supervisor</label><input className="input" value={overrideAdminLogin} onChange={(e) => setOverrideAdminLogin(e.target.value)} /></div>
+            <div className="mt-3"><label className="label">Password Admin/Supervisor</label><PasswordInput value={overrideAdminPassword} onChange={(e) => setOverrideAdminPassword(e.target.value)} /></div>
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" className="btn-secondary" onClick={() => setOverrideStep("input")}>Kembali</button>
               <button className="btn-primary" disabled={overrideSubmitting}>{overrideSubmitting ? "Memverifikasi..." : "Otorisasi"}</button>

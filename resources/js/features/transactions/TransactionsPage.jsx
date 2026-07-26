@@ -18,6 +18,7 @@ export function TransactionsPage() {
   const { user, activeOutlet } = useAuth();
   const toast = useToast();
   const isAdmin = user.role === "Admin";
+  const isManagerial = isAdmin || user.role === "Supervisor";
 
   const [transactions, setTransactions] = useState([]);
   const [summary, setSummary] = useState({ total_transaksi: 0, nilai_transaksi: 0, jumlah_refund: 0, total_refund: 0 });
@@ -42,10 +43,10 @@ export function TransactionsPage() {
       const params = {};
       if (search) params.search = search;
       if (statusFilter) params.status = statusFilter;
-      if (isAdmin) params.outlet_id = activeOutlet?.id;
+      if (isManagerial) params.outlet_id = activeOutlet?.id;
       const [listRes, summaryRes] = await Promise.all([
         api.get("/transactions", params),
-        api.get("/transactions/summary", isAdmin ? { outlet_id: activeOutlet?.id } : {}),
+        api.get("/transactions/summary", isManagerial ? { outlet_id: activeOutlet?.id } : {}),
       ]);
       setTransactions(listRes.transactions.data);
       setSummary(summaryRes);
@@ -54,7 +55,7 @@ export function TransactionsPage() {
     } finally {
       setLoading(false);
     }
-  }, [toast, search, statusFilter, isAdmin, activeOutlet]);
+  }, [toast, search, statusFilter, isManagerial, activeOutlet]);
 
   useEffect(() => { loadList(); }, [loadList]);
 
@@ -88,7 +89,7 @@ export function TransactionsPage() {
       .map(([transaction_item_id, jumlah]) => ({ transaction_item_id, jumlah: Number(jumlah) }));
 
     if (!items.length) return toast("Pilih minimal satu item untuk direfund", "danger");
-    if (!isAdmin && !refundReason.trim()) return toast("Alasan refund wajib diisi", "danger");
+    if (!isManagerial && !refundReason.trim()) return toast("Alasan refund wajib diisi", "danger");
 
     setRefundSubmitting(true);
     try {
@@ -107,7 +108,7 @@ export function TransactionsPage() {
   const voidTransaction = async () => {
     setVoiding(true);
     try {
-      await api.post(`/transactions/${selected.id}/void`, { void_reason: "Dibatalkan oleh Admin" });
+      await api.post(`/transactions/${selected.id}/void`, { void_reason: `Dibatalkan oleh ${user.role}` });
       toast("Transaksi berhasil dibatalkan");
       closeDetail();
       await loadList();
@@ -122,7 +123,7 @@ export function TransactionsPage() {
     <>
       <PageHeader
         title="Transaksi"
-        subtitle={isAdmin ? "Riwayat seluruh transaksi outlet" : "Riwayat transaksi milik Anda"}
+        subtitle={isManagerial ? "Riwayat seluruh transaksi outlet" : "Riwayat transaksi milik Anda"}
         actions={user.role === "Kasir" && <NavLink to="/transaksi/kasir" className="btn-primary"><Plus size={15} /> Transaksi Baru</NavLink>}
       />
 
@@ -207,14 +208,14 @@ export function TransactionsPage() {
             </div>
             <div className="mt-2 flex justify-between border-t pt-2 text-sm font-bold"><span>Total</span><span>{formatIDR(selected.grand_total)}</span></div>
 
-            {selected.status === "completed" && isAdmin && (
+            {selected.status === "completed" && isManagerial && (
               <div className="mt-6 grid grid-cols-3 gap-2">
                 <button className="btn-secondary" onClick={() => setReceiptOpen(true)}><Printer size={15} /> Struk</button>
                 <button className="btn-danger" disabled={voiding} onClick={voidTransaction}><XCircle size={15} /> {voiding ? "..." : "Batalkan"}</button>
                 <button className="btn-danger" onClick={openRefund}><ReceiptText size={15} /> Refund</button>
               </div>
             )}
-            {selected.status === "completed" && !isAdmin && (
+            {selected.status === "completed" && !isManagerial && (
               <div className="mt-6"><button className="btn-secondary w-full" onClick={() => setReceiptOpen(true)}><Printer size={15} /> Cetak Struk</button></div>
             )}
           </>

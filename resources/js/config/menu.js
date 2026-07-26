@@ -15,5 +15,11 @@ export const menuByRole = {
     ["Observability", "/observability", Activity],
   ],
   Kasir: [["Transaksi", "/transaksi/kasir", ShoppingCart], ["Shift", "/shift", Clock3]],
+  Supervisor: [
+    ["Shift", "/shift", Clock3],
+    ["Transaksi", "/transaksi", ReceiptText],
+    ["Inventaris", "/inventaris", Boxes],
+    ["Audit Log", "/audit-log", ShieldCheck],
+  ],
   "Operator Inventaris": [["Inventaris", "/inventaris", Boxes]],
 };

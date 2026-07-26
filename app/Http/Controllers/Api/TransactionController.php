@@ -267,7 +267,7 @@ class TransactionController extends Controller
 
         $query = Transaction::with('cashier')->orderByDesc('timestamp');
 
-        if ($user->role && $user->role->nama_peran === 'Admin') {
+        if ($user->isManagerial()) {
             $query->where('outlet_id', \App\Services\OutletContext::resolve($request));
         } else {
             $query->where('cashier_id', $user->id);
@@ -430,7 +430,7 @@ class TransactionController extends Controller
         $user = $request->user();
 
         $baseQuery = Transaction::query();
-        if ($user->role && $user->role->nama_peran === 'Admin') {
+        if ($user->isManagerial()) {
             $baseQuery->where('outlet_id', \App\Services\OutletContext::resolve($request));
         } else {
             $baseQuery->where('cashier_id', $user->id);

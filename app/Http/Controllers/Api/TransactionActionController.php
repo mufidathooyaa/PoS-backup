@@ -18,7 +18,7 @@ class TransactionActionController extends Controller
     public function void(Request $request, string $id)
     {
         $user = $request->user();
-        $isAdmin = $user->role && $user->role->nama_peran === 'Admin';
+        $isAdmin = $user->isManagerial();
 
         $validator = Validator::make($request->all(), [
             'void_reason' => $isAdmin ? 'nullable|string' : 'required|string',
@@ -96,7 +96,7 @@ class TransactionActionController extends Controller
     public function refund(Request $request, string $id)
     {
         $user = $request->user();
-        $isAdmin = $user->role && $user->role->nama_peran === 'Admin';
+        $isAdmin = $user->isManagerial();
 
         $validator = Validator::make($request->all(), [
             'refund_reason' => $isAdmin ? 'nullable|string' : 'required|string',
