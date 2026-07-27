@@ -12,14 +12,14 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             PermissionSeeder::class,
             RolePermissionSeeder::class,
-            OutletSeeder::class,
-            CategorySeeder::class,
+            //OutletSeeder::class,
+            //CategorySeeder::class,
             TaxRuleSeeder::class,
             DiscountRuleSeeder::class,
             PaymentMethodSeeder::class,
-            AdminUserSeeder::class,
-            KasirUserSeeder::class,
-            ProductSeeder::class,
+            //AdminUserSeeder::class,
+            //KasirUserSeeder::class,
+            //ProductSeeder::class,
         ]);
     }
 }

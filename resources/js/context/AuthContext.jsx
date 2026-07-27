@@ -26,25 +26,41 @@ export function AuthProvider({ children }) {
     setActiveOutletState(outlet);
   };
 
+  const applySession = (data) => {
+    const safeUser = {
+      id: data.user.id,
+      name: data.user.nama,
+      username: data.user.username,
+      role: data.user.role,
+      outlet_id: data.user.outlet_id,
+      outlet_nama: data.user.outlet_nama,
+    };
+
+    localStorage.setItem("pos_token", data.token);
+    localStorage.setItem("pos_user", JSON.stringify(safeUser));
+    setActiveOutlet({ id: safeUser.outlet_id, nama: safeUser.outlet_nama });
+    setUser(safeUser);
+    return safeUser;
+  };
+
   const login = async (loginInput, password) => {
     setLoading(true);
     try {
       const data = await api.post("/login", { login: loginInput, password });
+      return applySession(data);
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+      throw new ApiError("Tidak bisa terhubung ke server", 0, null);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-      const safeUser = {
-        id: data.user.id,
-        name: data.user.nama,
-        username: data.user.username,
-        role: data.user.role,
-        outlet_id: data.user.outlet_id,
-        outlet_nama: data.user.outlet_nama,
-      };
-
-      localStorage.setItem("pos_token", data.token);
-      localStorage.setItem("pos_user", JSON.stringify(safeUser));
-      setActiveOutlet({ id: safeUser.outlet_id, nama: safeUser.outlet_nama });
-      setUser(safeUser);
-      return safeUser;
+  const register = async (payload) => {
+    setLoading(true);
+    try {
+      const data = await api.post("/register", payload);
+      return applySession(data);
     } catch (err) {
       if (err instanceof ApiError) throw err;
       throw new ApiError("Tidak bisa terhubung ke server", 0, null);
@@ -66,7 +82,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading, activeOutlet, setActiveOutlet }}>
+    <AuthContext.Provider value={{ user, login, register, logout, loading, activeOutlet, setActiveOutlet }}>
       {children}
     </AuthContext.Provider>
   );

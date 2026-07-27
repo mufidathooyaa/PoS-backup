@@ -33,6 +33,7 @@ const ACTION_LABEL = {
   deactivate_outlet: "Nonaktifkan Outlet",
   stock_opname: "Sesi Stock Opname",
   update_stock_minimum: "Ubah Ambang Stok Minimum",
+  register_store: "Pendaftaran Toko Baru",
 };
 
 const TABLE_LABEL = {

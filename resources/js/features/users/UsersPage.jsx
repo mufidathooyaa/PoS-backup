@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { Archive, Boxes, Check, Pencil, Plus, Search, ShieldCheck, ShoppingCart } from "lucide-react";
+import { Archive, Boxes, Check, ClipboardCheck, Pencil, Plus, Search, ShieldCheck, ShoppingCart } from "lucide-react";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { Status } from "../../components/ui/Status";
 import { Modal } from "../../components/ui/Modal";
@@ -12,6 +12,7 @@ const ROLE_INFO = {
   Admin: { desc: "Akses penuh, approval, konfigurasi", icon: ShieldCheck, color: "bg-blue-50 text-blue-600" },
   Kasir: { desc: "Transaksi kasir dan shift sendiri", icon: ShoppingCart, color: "bg-orange-50 text-orange" },
   "Operator Inventaris": { desc: "Operasional stok dan pengajuan", icon: Boxes, color: "bg-emerald-50 text-emerald-600" },
+  Supervisor: { desc: "Tinjau transaksi, stok, dan laporan", icon: ClipboardCheck, color: "bg-cyan-50 text-cyan-600" },
 };
 
 export function UsersPage() {
@@ -104,7 +105,7 @@ export function UsersPage() {
         actions={<button className="btn-primary" onClick={() => { setEditing(null); setModal(true); }}><Plus size={16} /> Tambah User</button>}
       />
 
-      <div className="mb-3 grid grid-cols-3 gap-3">
+      <div className="mb-3 grid grid-cols-4 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {Object.entries(ROLE_INFO).map(([role, { desc, icon: Icon, color }]) => (
           <div className="card flex items-center gap-3 p-4" key={role}>
             <span className={`grid h-10 w-10 place-items-center rounded-lg ${color}`}><Icon size={18} /></span>

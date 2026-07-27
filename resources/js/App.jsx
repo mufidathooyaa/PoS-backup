@@ -6,6 +6,7 @@ import { roleHome } from "./config/permissions";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AppShell } from "./components/layout/AppShell";
 import { Login } from "./components/layout/Login";
+import { Register } from "./components/layout/Register";
 import { Unauthorized } from "./components/layout/Unauthorized";
 import { Dashboard } from "./features/dashboard/Dashboard";
 import { UsersPage } from "./features/users/UsersPage";
@@ -21,6 +22,7 @@ import { ObservabilityPage } from "./features/observability/ObservabilityPage";
 export default function App() {
   return <AuthProvider><ToastProvider><Routes>
     <Route path="/login" element={<Login/>}/>
+    <Route path="/register" element={<Register/>}/>
     <Route element={<ProtectedRoute><AppShell/></ProtectedRoute>}>
       <Route path="/dashboard" element={<ProtectedRoute allowed={["Admin"]}><Dashboard/></ProtectedRoute>}/>
       <Route path="/outlet" element={<ProtectedRoute allowed={["Admin"]}><OutletsPage/></ProtectedRoute>}/>

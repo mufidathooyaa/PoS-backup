@@ -3,14 +3,89 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Outlet;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\AuditLogger;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 
 class AuthController extends Controller
 {
+    // Pendaftaran mandiri: bikin outlet baru + akun Admin/pemilik pertama sekaligus.
+    // Endpoint publik (tidak perlu login) — dibatasi rate limit di routes/api.php.
+    public function register(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'nama_toko' => 'required|string|max:255',
+            'kode_toko' => 'required|string|max:10|unique:outlets,kode',
+            'alamat_toko' => 'nullable|string',
+            'nama_pemilik' => 'required|string|max:255',
+            'username' => 'required|string|max:255|unique:users,username',
+            'email' => 'required|email|max:255|unique:users,email',
+            'password' => 'required|string|min:6|confirmed',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => 'Validasi gagal', 'errors' => $validator->errors()], 422);
+        }
+
+        $adminRole = Role::where('nama_peran', 'Admin')->first();
+        if (! $adminRole) {
+            // Harusnya tidak pernah kejadian kalau seeder role sudah dijalankan, tapi dijaga just in case
+            return response()->json(['message' => 'Konfigurasi sistem belum lengkap (role Admin tidak ditemukan). Hubungi pengelola sistem.'], 500);
+        }
+
+        [$outlet, $user] = DB::transaction(function () use ($request, $adminRole) {
+            $outlet = Outlet::create([
+                'nama' => $request->nama_toko,
+                'kode' => strtoupper($request->kode_toko),
+                'alamat' => $request->alamat_toko,
+                'is_active' => true,
+            ]);
+
+            $user = User::create([
+                'nama' => $request->nama_pemilik,
+                'username' => $request->username,
+                'email' => $request->email,
+                'password_hash' => $request->password, // otomatis di-hash oleh cast 'hashed' di model
+                'role_id' => $adminRole->id,
+                'outlet_id' => $outlet->id,
+                'is_active' => true,
+            ]);
+
+            return [$outlet, $user];
+        });
+
+        $token = $user->createToken('pos-token')->plainTextToken;
+
+        AuditLogger::log(
+            $request,
+            'register_store',
+            'outlets',
+            $outlet->id,
+            'success',
+            null,
+            ['nama_toko' => $outlet->nama, 'kode_toko' => $outlet->kode, 'admin_username' => $user->username],
+            $user->id,
+        );
+
+        return response()->json([
+            'message' => 'Toko berhasil didaftarkan',
+            'user' => [
+                'id' => $user->id,
+                'nama' => $user->nama,
+                'username' => $user->username,
+                'role' => $adminRole->nama_peran,
+                'outlet_id' => $outlet->id,
+                'outlet_nama' => $outlet->nama,
+            ],
+            'token' => $token,
+        ], 201);
+    }
+
     public function login(Request $request)
     {
         $validator = Validator::make($request->all(), [
