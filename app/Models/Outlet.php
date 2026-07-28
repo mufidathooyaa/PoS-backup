@@ -15,6 +15,7 @@ class Outlet extends Model
         'kode',
         'alamat',
         'is_active',
+        'owner_id',
     ];
 
 

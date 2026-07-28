@@ -76,7 +76,12 @@ export function AuditLogPage() {
   const filteredLogs = logs.filter((l) => {
     if (!search) return true;
     const q = search.toLowerCase();
-    return l.user?.nama?.toLowerCase().includes(q) || l.record_id?.toLowerCase().includes(q) || (ACTION_LABEL[l.action] ?? l.action).toLowerCase().includes(q);
+    return (
+      l.user?.nama?.toLowerCase().includes(q) || 
+      l.user?.outlet?.nama?.toLowerCase().includes(q) || // Tambahan filter cari nama toko
+      l.record_id?.toLowerCase().includes(q) || 
+      (ACTION_LABEL[l.action] ?? l.action).toLowerCase().includes(q)
+    );
   });
 
   const totalHariIni = logs.length;
@@ -97,7 +102,7 @@ export function AuditLogPage() {
 
       <div className="card mt-3 overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 p-4">
-          <input className="input max-w-xs flex-1" placeholder="Cari pelaku, aksi, atau ID objek..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input className="input max-w-xs flex-1" placeholder="Cari pelaku, outlet, aksi, atau ID..." value={search} onChange={(e) => setSearch(e.target.value)} />
           <select className="input w-52" value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
             <option value="">Semua tindakan</option>
             {Object.entries(ACTION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -107,20 +112,31 @@ export function AuditLogPage() {
           <input type="date" className="input w-40" value={tanggalSelesai} onChange={(e) => setTanggalSelesai(e.target.value)} />
         </div>
         <table className="w-full">
-          <thead className="table-head"><tr><th className="px-4 py-3">Waktu</th><th>Tindakan</th><th>Pelaku</th><th>Objek</th><th>Hasil</th><th className="pr-4 text-right">Detail</th></tr></thead>
+          <thead className="table-head">
+            <tr>
+              <th className="px-4 py-3">Waktu</th>
+              <th>Tindakan</th>
+              <th>Pelaku</th>
+              <th>Outlet</th>
+              <th>Objek</th>
+              <th>Hasil</th>
+              <th className="pr-4 text-right">Detail</th>
+            </tr>
+          </thead>
           <tbody>
-            {loading && <tr><td colSpan={6} className="table-cell text-center text-slate-400">Memuat...</td></tr>}
+            {loading && <tr><td colSpan={7} className="table-cell text-center text-slate-400">Memuat...</td></tr>}
             {!loading && filteredLogs.map((l) => (
               <tr key={l.id}>
                 <td className="table-cell">{new Date(l.created_at).toLocaleString("id-ID")}</td>
                 <td className="table-cell font-semibold">{ACTION_LABEL[l.action] ?? l.action}</td>
                 <td className="table-cell">{l.user?.nama ?? "-"}</td>
+                <td className="table-cell text-slate-600">{l.user?.outlet?.nama ?? "-"}</td>
                 <td className="table-cell text-[11px] text-slate-500" title={l.record_id}>{TABLE_LABEL[l.table_name] ?? l.table_name} • {l.record_id?.slice(0, 8)}...</td>
                 <td className="table-cell"><Status value={l.hasil === "success" ? "Berhasil" : l.hasil === "rejected" ? "Ditolak" : "Gagal"} /></td>
                 <td className="table-cell text-right"><button className="btn-secondary h-8 px-2" onClick={() => setSelected(l)}><Eye size={14} /> Detail</button></td>
               </tr>
             ))}
-            {!loading && filteredLogs.length === 0 && <tr><td colSpan={6} className="table-cell text-center text-slate-400">Tidak ada log ditemukan</td></tr>}
+            {!loading && filteredLogs.length === 0 && <tr><td colSpan={7} className="table-cell text-center text-slate-400">Tidak ada log ditemukan</td></tr>}
           </tbody>
         </table>
       </div>
@@ -135,6 +151,7 @@ export function AuditLogPage() {
             </div>
             <div className="mt-5 space-y-4 text-xs">
               <div><span className="text-slate-500">Pelaku</span><div className="mt-1 font-semibold">{selected.user?.nama ?? "Sistem"}</div></div>
+              <div><span className="text-slate-500">Outlet</span><div className="mt-1 font-semibold">{selected.user?.outlet?.nama ?? "-"}</div></div>
               <div><span className="text-slate-500">Correlation ID</span><div className="mt-1 font-mono text-[11px] text-slate-600">{selected.correlation_id}</div></div>
               {selected.old_values && (
                 <div><span className="text-slate-500">Data sebelum</span><pre className="mt-1 overflow-auto rounded-lg border bg-slate-50 p-3 text-[11px] leading-5">{JSON.stringify(selected.old_values, null, 2)}</pre></div>

@@ -50,11 +50,15 @@ class AuthController extends Controller
                 'nama' => $request->nama_pemilik,
                 'username' => $request->username,
                 'email' => $request->email,
-                'password_hash' => $request->password, // otomatis di-hash oleh cast 'hashed' di model
+                'password_hash' => $request->password, 
                 'role_id' => $adminRole->id,
                 'outlet_id' => $outlet->id,
                 'is_active' => true,
             ]);
+
+            // UPDATE toko pertama ini agar tahu siapa Admin/Ownernya
+            $outlet->owner_id = $user->id;
+            $outlet->save();
 
             return [$outlet, $user];
         });

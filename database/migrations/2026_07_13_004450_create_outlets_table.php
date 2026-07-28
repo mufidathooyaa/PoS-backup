@@ -16,6 +16,9 @@ return new class extends Migration
             $table->string('nama');
             $table->text('alamat')->nullable();
             $table->boolean('is_active')->default(true);
+            
+            $table->uuid('owner_id')->nullable();
+            
             $table->timestamps();
         });
     }

@@ -12,10 +12,19 @@ class OutletController extends Controller
 {
     public function index(Request $request)
     {
+        $user = $request->user();
         $query = Outlet::query();
 
-        // Default: hanya tampilkan outlet aktif, kecuali diminta eksplisit semua
-        // (pola sama seperti ProductController::index)
+        if ($user->role->nama_peran === 'Admin') {
+            // Jika Admin, tampilkan semua cabang yang dia buat, 
+            // PLUS toko utama tempat dia mendaftar pertama kali.
+            $query->where('owner_id', $user->id)
+                  ->orWhere('id', $user->outlet_id);
+        } else {
+            // Kasir / Staff hanya boleh lihat toko tempat dia ditugaskan
+            $query->where('id', $user->outlet_id);
+        }
+
         if (! $request->boolean('include_inactive')) {
             $query->where('is_active', true);
         }
@@ -40,6 +49,7 @@ class OutletController extends Controller
             'kode' => strtoupper($request->kode),
             'alamat' => $request->alamat,
             'is_active' => true,
+            'owner_id' => $request->user()->id,
         ]);
 
         AuditLogger::log($request, 'create_outlet', 'outlets', $outlet->id, 'success', null, [

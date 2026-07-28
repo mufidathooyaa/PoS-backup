@@ -16,6 +16,8 @@ return new class extends Migration
 
             $table->foreignUuid('user_id')->nullable()->constrained('users')->onDelete('set null');
 
+            $table->foreignUuid('outlet_id')->nullable()->constrained('outlets')->onDelete('set null');
+
             $table->string('action');
 
             $table->string('table_name')->nullable();

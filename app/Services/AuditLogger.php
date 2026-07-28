@@ -16,9 +16,21 @@ class AuditLogger
         ?array $oldValues = null,
         ?array $newValues = null,
         ?string $actorId = null,
+        ?string $outletId = null, // <-- Tambahan parameter outlet
     ): AuditLog {
+        // Jika outletId tidak dikirim manual, coba ambil dari OutletContext jika request-nya valid
+        $resolvedOutletId = $outletId;
+        if (! $resolvedOutletId && method_exists(Request::class, 'user') && $request->user()) {
+            try {
+                $resolvedOutletId = OutletContext::resolve($request);
+            } catch (\Throwable $e) {
+                $resolvedOutletId = $request->user()->outlet_id;
+            }
+        }
+
         return AuditLog::create([
             'user_id' => $actorId ?? $request->user()?->id,
+            'outlet_id' => $resolvedOutletId, // <-- Simpan ID outlet yang aktif
             'action' => $action,
             'table_name' => $tableName,
             'record_id' => $recordId,

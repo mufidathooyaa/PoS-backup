@@ -32,9 +32,13 @@ async function request(path, { method = "GET", body, params } = {}) {
   const response = await fetch(url, { method, headers, body: fetchBody });
 
   if (response.status === 401) {
+    // Bersihkan storage dasar agar request selanjutnya yang masih antre tidak bawa token basi
     localStorage.removeItem("pos_token");
     localStorage.removeItem("pos_user");
-    window.location.href = "/login";
+    
+    // Tembakkan sinyal ke React Context agar mereset state 'user' jadi null secara mulus
+    window.dispatchEvent(new Event("auth:unauthorized"));
+    
     throw new ApiError("Sesi berakhir, silakan login kembali", 401, null);
   }
 

@@ -176,8 +176,10 @@ class ProductController extends Controller
             'products',
             $product->id,
             'success',
-            ['is_active' => true],
-            ['is_active' => false]
+            ['nama_produk' => $product->nama, 'is_active' => true],
+            ['nama_produk' => $product->nama, 'is_active' => false],
+            null,
+            $outletId
         );
 
         return response()->json(['message' => 'Produk berhasil diarsipkan', 'product' => $product->fresh()]);
@@ -213,8 +215,10 @@ class ProductController extends Controller
             'products',
             $product->id,
             'success',
-            ['is_active' => false],
-            ['is_active' => true]
+            ['nama_produk' => $product->nama, 'is_active' => false],
+            ['nama_produk' => $product->nama, 'is_active' => true],
+            null,
+            $outletId
         );
 
         return response()->json(['message' => 'Produk berhasil diaktifkan kembali', 'product' => $product->fresh()]);

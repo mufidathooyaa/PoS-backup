@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useState, useEffect } from "react";
 import { api, ApiError } from "../lib/apiClient";
 
 export const AuthContext = createContext(null);
@@ -20,6 +20,23 @@ export function AuthProvider({ children }) {
       return null;
     }
   });
+
+  // TANGKAP SINYAL 401 DARI apiClient.js
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      // Bersihkan semuanya secara tuntas
+      localStorage.removeItem("pos_token");
+      localStorage.removeItem("pos_user");
+      localStorage.removeItem("pos_active_outlet");
+      
+      // Update state React ke null. 
+      // Karena state berubah, ProtectedRoute otomatis akan langsung menendang user ke halaman /login tanpa reload browser!
+      setUser(null);
+    };
+
+    window.addEventListener("auth:unauthorized", handleUnauthorized);
+    return () => window.removeEventListener("auth:unauthorized", handleUnauthorized);
+  }, []);
 
   const setActiveOutlet = (outlet) => {
     localStorage.setItem("pos_active_outlet", JSON.stringify(outlet));

@@ -4,11 +4,51 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Models\User;
+use App\Models\Outlet;
 
 class ObservabilityController extends Controller
 {
     public function summary(Request $request)
     {
+        // Pastikan relasi role sudah ter-load
+        $user = $request->user()->load('role');
+
+        // ==========================================
+        // 1. GEMBOK OTORISASI KHUSUS ADMIN
+        // ==========================================
+        if ($user->role->nama_peran !== 'Admin') {
+            return response()->json([
+                'message' => 'Akses ditolak. Hanya Admin yang diizinkan melihat data Observability.'
+            ], 403);
+        }
+
+        // ==========================================
+        // 2. KUMPULKAN ID TOKO & USER YANG VALID (TENANCY)
+        // ==========================================
+        $validOutletIds = [];
+
+        // Ambil daftar toko milik si Admin
+        $ownedOutlets = Outlet::where('owner_id', $user->id)
+            ->orWhere('id', $user->outlet_id)
+            ->pluck('id');
+
+        // Cek apakah Admin memfilter via dropdown cabang
+        if ($request->filled('outlet_id') && $ownedOutlets->contains($request->outlet_id)) {
+            $validOutletIds = [$request->outlet_id];
+        } else {
+            $validOutletIds = $ownedOutlets->toArray();
+        }
+
+        // Cari semua ID User (karyawan/kasir) yang bekerja di toko-toko di atas
+        $validUserIds = User::whereIn('outlet_id', $validOutletIds)->pluck('id')->toArray();
+        
+        // Pastikan ID si Admin sendiri tetap masuk dalam list
+        if (!in_array($user->id, $validUserIds)) {
+            $validUserIds[] = $user->id;
+        }
+        // ==========================================
+
         $minutes = (int) $request->input('minutes', 60);
         $cutoff = now()->subMinutes($minutes);
 
@@ -21,12 +61,11 @@ class ObservabilityController extends Controller
             ]);
         }
 
-        // Baca maksimal 5000 baris terakhir saja, supaya tidak berat kalau file sudah besar
+        // Baca maksimal 5000 baris terakhir saja
         $lines = $this->tailLines($path, 5000);
 
         $entries = [];
         foreach ($lines as $line) {
-            // Format: [2026-07-22 14:53:43] local.INFO: api_request {...json...}
             if (! preg_match('/^\[(.*?)\].*api_request\s+(\{.*\})\s*$/', $line, $matches)) {
                 continue;
             }
@@ -40,6 +79,25 @@ class ObservabilityController extends Controller
             if (! $data) {
                 continue;
             }
+
+            // ==========================================
+            // 3. FILTER DATA LOG DARI FILE API.LOG
+            // ==========================================
+            $logUserId = $data['user_id'] ?? null;
+            $logOutletId = $data['outlet_id'] ?? null;
+            
+            $isOwned = false;
+
+            if ($logOutletId && in_array($logOutletId, $validOutletIds)) {
+                $isOwned = true;
+            } elseif ($logUserId && in_array($logUserId, $validUserIds)) {
+                $isOwned = true;
+            }
+
+            if (!$isOwned) {
+                continue; // Tendang keluar log toko lain
+            }
+            // ==========================================
 
             $data['timestamp'] = $timestamp->toIso8601String();
             $entries[] = $data;

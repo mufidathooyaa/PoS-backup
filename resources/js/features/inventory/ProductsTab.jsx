@@ -1,12 +1,11 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { Archive, CheckCircle2, Pencil, Plus } from "lucide-react";
+import { Archive, CheckCircle2, Pencil, Plus, ScanBarcode } from "lucide-react";
 import { Modal } from "../../components/ui/Modal";
 import { Status } from "../../components/ui/Status";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { formatIDR } from "../../mockData";
 import { api } from "../../lib/apiClient";
-import { ScanBarcode } from "lucide-react";
 import { BarcodeScannerModal } from "../../components/ui/BarcodeScannerModal";
 
 export function ProductsTab() {
@@ -16,9 +15,10 @@ export function ProductsTab() {
     const [stockMap, setStockMap] = useState({});
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [modal, setModal] = useState(null);
+
+    // KITA SATUKAN STATE: modal sekarang berfungsi sebagai penyimpan data form (Controlled Component)
+    const [modal, setModal] = useState(null); 
     const [scannerOpen, setScannerOpen] = useState(false);
-    const [barcodeValue, setBarcodeValue] = useState("");
     const [submitting, setSubmitting] = useState(false);
 
     const loadData = useCallback(async () => {
@@ -48,27 +48,42 @@ export function ProductsTab() {
         loadData();
     }, [loadData]);
 
+    // FUNGSI BARU: Menyimpan setiap ketikan user ke dalam state modal
+    const handleFormChange = (e) => {
+        const { name, value } = e.target;
+        setModal((prev) => ({ ...prev, [name]: value }));
+    };
+
+    // FUNGSI DIPERBAIKI: Dibungkus useCallback agar kamera scanner tidak mati-nyala (restart)
+    const handleBarcodeDetected = useCallback((text) => {
+        setModal((prev) => ({ ...prev, barcode: text }));
+        setScannerOpen(false);
+        toast(`Barcode terdeteksi: ${text}`);
+    }, [toast]);
+
     const save = async (e) => {
         e.preventDefault();
         setSubmitting(true);
-        const fd = new FormData(e.currentTarget);
+        
+        // Kita tidak perlu lagi FormData, langsung ambil dari state 'modal'
         const payload = {
-            category_id: Number(fd.get("category_id")),
-            sku: fd.get("sku"),
-            barcode: barcodeValue || null,
-            nama: fd.get("nama"),
-            unit: fd.get("unit"),
-            harga: Number(fd.get("harga")),
+            category_id: Number(modal.category_id),
+            sku: modal.sku,
+            barcode: modal.barcode || null,
+            nama: modal.nama,
+            unit: modal.unit,
+            harga: Number(modal.harga),
             track_stock: true,
             outlet_id: activeOutlet?.id,
         };
+        
         try {
-            if (modal?.id) {
+            if (modal.id) { // Mode Edit
                 await api.put(`/products/${modal.id}`, payload);
                 toast("Produk berhasil diperbarui");
-            } else {
+            } else { // Mode Tambah Baru
                 const res = await api.post("/products", payload);
-                const stokAwal = Number(fd.get("stok_awal"));
+                const stokAwal = Number(modal.stok_awal || 0);
                 if (stokAwal > 0) {
                     await api.post(
                         `/products/${res.product.id}/initial-stock`,
@@ -106,20 +121,7 @@ export function ProductsTab() {
         }
     };
 
-    const handleBarcodeDetected = (text) => {
-      setBarcodeValue(text);
-      setScannerOpen(false);
-      toast(`Barcode terdeteksi: ${text}`);
-    };
-
-    useEffect(() => {
-      setBarcodeValue(modal?.barcode ?? "");
-    }, [modal]);
-
-    if (loading)
-        return (
-            <div className="p-6 text-sm text-slate-500">Memuat produk...</div>
-        );
+    if (loading) return <div className="p-6 text-sm text-slate-500">Memuat produk...</div>;
 
     return (
         <>
@@ -137,10 +139,19 @@ export function ProductsTab() {
                         title={categories.length === 0 ? "Buat kategori dulu di tab Kategori sebelum menambah produk" : undefined}
                         onClick={() => {
                             if (categories.length === 0) {
-                                toast("Outlet ini belum punya kategori. Buat kategori dulu di tab \"Kategori\".", "danger");
+                                toast('Outlet ini belum punya kategori. Buat kategori dulu di tab "Kategori".', "danger");
                                 return;
                             }
-                            setModal({});
+                            // Inisialisasi state form saat nambah produk
+                            setModal({
+                                nama: "",
+                                sku: "",
+                                barcode: "",
+                                category_id: categories[0].id,
+                                unit: "pcs",
+                                harga: "",
+                                stok_awal: 0
+                            });
                         }}
                     >
                         <Plus size={15} />
@@ -163,36 +174,25 @@ export function ProductsTab() {
                         {products.map((p) => (
                             <tr key={p.id}>
                                 <td className="table-cell">
-                                    <div className="font-semibold">
-                                        {p.nama}
-                                    </div>
-                                    <div className="text-[10px] text-slate-400">
-                                        {p.sku}
-                                    </div>
+                                    <div className="font-semibold">{p.nama}</div>
+                                    <div className="text-[10px] text-slate-400">{p.sku}</div>
                                 </td>
-                                <td className="table-cell">
-                                    {p.category?.nama ?? "-"}
-                                </td>
+                                <td className="table-cell">{p.category?.nama ?? "-"}</td>
                                 <td className="table-cell">{p.unit}</td>
-                                <td className="table-cell font-semibold">
-                                    {formatIDR(p.harga)}
+                                <td className="table-cell font-semibold">{formatIDR(p.harga)}</td>
+                                <td className="table-cell">
+                                    {p.is_active ? (stockMap[p.id] ?? "—") : "—"}
                                 </td>
                                 <td className="table-cell">
-                                    {p.is_active
-                                        ? (stockMap[p.id] ?? "—")
-                                        : "—"}
-                                </td>
-                                <td className="table-cell">
-                                    <Status
-                                        value={
-                                            p.is_active ? "Aktif" : "Nonaktif"
-                                        }
-                                    />
+                                    <Status value={p.is_active ? "Aktif" : "Nonaktif"} />
                                 </td>
                                 <td className="table-cell text-right">
                                     <button
                                         className="mr-2 rounded-md border p-2"
-                                        onClick={() => setModal(p)}
+                                        onClick={() => setModal({
+                                            ...p,
+                                            category_id: p.category?.id || (categories[0]?.id ?? ""),
+                                        })}
                                         aria-label={`Edit produk ${p.nama}`}
                                     >
                                         <Pencil size={14} />
@@ -226,6 +226,7 @@ export function ProductsTab() {
                 title={modal?.id ? "Edit Produk" : "Tambah Produk"}
                 onClose={() => setModal(null)}
             >
+                {/* Perhatikan bahwa semua defaultValue sudah diganti menjadi value dan ditambahkan onChange */}
                 <form onSubmit={save} className="grid grid-cols-2 gap-4">
                     <div className="col-span-2">
                         <label className="label">Nama produk</label>
@@ -233,7 +234,8 @@ export function ProductsTab() {
                             name="nama"
                             required
                             className="input"
-                            defaultValue={modal?.nama}
+                            value={modal?.nama || ""}
+                            onChange={handleFormChange}
                         />
                     </div>
                     <div>
@@ -242,21 +244,28 @@ export function ProductsTab() {
                             name="sku"
                             required
                             className="input"
-                            defaultValue={modal?.sku}
+                            value={modal?.sku || ""}
+                            onChange={handleFormChange}
                         />
                     </div>
                     <div>
-                      <label className="label">Barcode (opsional)</label>
-                      <div className="flex gap-2">
-                        <input
-                          name="barcode"
-                          className="input"
-                          autoComplete="off"
-                          value={barcodeValue}
-                          onChange={(e) => setBarcodeValue(e.target.value)}
-                        />
-                        <button type="button" className="btn-secondary shrink-0 px-3" onClick={() => setScannerOpen(true)}><ScanBarcode size={16} /></button>
-                      </div>
+                        <label className="label">Barcode (opsional)</label>
+                        <div className="flex gap-2">
+                            <input
+                                name="barcode"
+                                className="input"
+                                autoComplete="off"
+                                value={modal?.barcode || ""}
+                                onChange={handleFormChange}
+                            />
+                            <button 
+                                type="button" 
+                                className="btn-secondary shrink-0 px-3" 
+                                onClick={() => setScannerOpen(true)}
+                            >
+                                <ScanBarcode size={16} />
+                            </button>
+                        </div>
                     </div>
                     <div>
                         <label className="label">Kategori</label>
@@ -264,7 +273,8 @@ export function ProductsTab() {
                             name="category_id"
                             required
                             className="input"
-                            defaultValue={modal?.category?.id}
+                            value={modal?.category_id || ""}
+                            onChange={handleFormChange}
                         >
                             {categories.map((c) => (
                                 <option key={c.id} value={c.id}>
@@ -279,7 +289,8 @@ export function ProductsTab() {
                             name="unit"
                             required
                             className="input"
-                            defaultValue={modal?.unit ?? "pcs"}
+                            value={modal?.unit || ""}
+                            onChange={handleFormChange}
                         />
                     </div>
                     <div>
@@ -289,7 +300,8 @@ export function ProductsTab() {
                             type="number"
                             required
                             className="input"
-                            defaultValue={modal?.harga}
+                            value={modal?.harga || ""}
+                            onChange={handleFormChange}
                         />
                     </div>
                     {!modal?.id && (
@@ -299,7 +311,8 @@ export function ProductsTab() {
                                 name="stok_awal"
                                 type="number"
                                 className="input"
-                                defaultValue={0}
+                                value={modal?.stok_awal || ""}
+                                onChange={handleFormChange}
                             />
                         </div>
                     )}
