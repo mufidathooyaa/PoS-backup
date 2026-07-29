@@ -1,3 +1,5 @@
+import { api } from "./apiClient";
+
 export const CACHE_KEY = "pos_offline_cache";
 export const QUEUE_KEY = "pos_offline_queue";
 
@@ -73,4 +75,40 @@ export function removeOfflineQueueItem(idempotencyKey) {
   } catch (err) {
     console.error("Gagal hapus antrian", err);
   }
+}
+
+// ========================
+// FUNGSI SINKRONISASI 
+// ========================
+export async function syncOfflineQueue() {
+  const queue = getOfflineQueue();
+  if (queue.length === 0) return 0;
+
+  let successCount = 0;
+
+  for (const item of queue) {
+    try {
+      const payload = { ...item };
+      delete payload.is_offline;
+      delete payload.offline_timestamp;
+      delete payload._mockResult;
+
+      await api.post("/transactions", payload);
+      
+      removeOfflineQueueItem(item.idempotency_key);
+      successCount++;
+    } catch (err) {
+      console.error("Gagal sinkronisasi transaksi offline", item.idempotency_key, err);
+      // Jika terjadi error validasi (4xx), lebih baik antrian dihapus daripada stuck. 
+      // (Kecuali 401 Unauthorized / 429 Too Many Requests)
+      if (err.status >= 400 && err.status < 500 && err.status !== 401 && err.status !== 429) {
+        removeOfflineQueueItem(item.idempotency_key);
+      } else {
+        // Network error atau 5xx, hentikan proses sinkronisasi sementara
+        break;
+      }
+    }
+  }
+
+  return successCount;
 }

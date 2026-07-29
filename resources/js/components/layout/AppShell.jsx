@@ -51,6 +51,18 @@ export function AppShell() {
     window.dispatchEvent(new Event("pos-connectivity"));
   };
 
+  useEffect(() => {
+    if (online && isAdmin !== undefined) {
+      import("../../lib/offlineManager").then(({ syncOfflineQueue, getOfflineQueue }) => {
+        if (getOfflineQueue().length > 0) {
+          syncOfflineQueue().then((count) => {
+            if (count > 0) toast(`${count} transaksi offline berhasil disinkronisasi ke server!`);
+          });
+        }
+      });
+    }
+  }, [online]);
+
   return (
     <div className="flex h-screen overflow-hidden">
       <aside className={`${collapsed ? "w-[72px]" : "w-[224px]"} hidden shrink-0 flex-col bg-navy text-white transition-all md:flex`}>
