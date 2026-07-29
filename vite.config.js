@@ -10,4 +10,7 @@ export default defineConfig({
         }),
         react(),
     ],
+    build: {
+        chunkSizeWarningLimit: 1500, // Menghilangkan peringatan hingga 1.5MB
+    },
 });

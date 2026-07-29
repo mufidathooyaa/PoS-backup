@@ -1,11 +1,206 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# POS-API — Sistem Kasir Backend
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**Dsolve Studio · Prigel Unnestech Batch 7**  
+Backend REST API untuk sistem Point of Sale (PoS) berbasis Laravel + SQLite.
+
+---
+
+## Teknologi
+
+| Stack | Versi |
+|---|---|
+| PHP | >= 8.2 |
+| Laravel | 11.x |
+| Database | SQLite (file `database/database.sqlite`) |
+| Auth | Laravel Sanctum (token-based) |
+
+---
+
+## Setup Lokal
+
+```bash
+# 1. Clone repo
+git clone <repo-url>
+cd pos-api
+
+# 2. Install dependencies
+composer install
+npm install
+
+# 3. Salin file environment
+cp .env.example .env
+
+# 4. Generate app key
+php artisan key:generate
+
+# 5. Buat file SQLite (jika belum ada)
+touch database/database.sqlite
+
+# 6. Jalankan migrasi + seeder
+php artisan migrate:fresh --seed
+
+# 7. Jalankan server
+php artisan serve
+```
+
+> API tersedia di: `http://localhost:8000/api`
+
+---
+
+## Environment Variables Penting
+
+| Variable | Keterangan | Contoh |
+|---|---|---|
+| `APP_KEY` | Kunci enkripsi Laravel (wajib) | Di-generate otomatis |
+| `APP_URL` | URL aplikasi | `http://localhost:8000` |
+| `DB_CONNECTION` | Driver database | `sqlite` |
+| `CACHE_STORE` | Driver cache (untuk idempotency & price override) | `database` |
+| `MAIL_MAILER` | Driver email (gunakan `log` untuk dev) | `log` |
+
+---
+
+## Akun Default (setelah seeder)
+
+| Role | Username | Password |
+|---|---|---|
+| Admin | `admin` | `password` |
+| Kasir | `kasir` | `password` |
+
+---
+
+## Endpoint API Utama
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `POST` | `/api/login` | Login user |
+| `POST` | `/api/register` | Daftar toko + Admin baru |
+| `POST` | `/api/logout` | Logout |
+| `GET` | `/api/me` | Info user aktif |
+| `POST` | `/api/me/change-password` | Ganti password sendiri |
+| `POST` | `/api/shifts/open` | Buka shift |
+| `POST` | `/api/shifts/{id}/close` | Tutup shift |
+| `GET` | `/api/catalog` | Daftar produk (untuk kasir) |
+| `POST` | `/api/transactions` | Buat transaksi baru |
+| `POST` | `/api/transactions/hold` | Tahan keranjang |
+| `POST` | `/api/transactions/{id}/resume` | Lanjutkan keranjang |
+| `POST` | `/api/transactions/{id}/void` | Batalkan transaksi |
+| `POST` | `/api/transactions/{id}/refund` | Refund transaksi |
+| `GET` | `/api/reports/daily` | Laporan harian |
+| `GET` | `/api/reports/daily/export` | Export CSV laporan |
+| `GET` | `/api/audit-logs` | Riwayat audit |
+| `GET` | `/api/health` | Health check |
+| `GET` | `/api/observability/summary` | Ringkasan latensi & error |
+| `POST` | `/api/users/{id}/anonymize` | Anonimkan data user (COMNFR-02) |
+
+Dokumentasi API lengkap tersedia via Swagger: `/api/documentation`
+
+---
+
+## Backup & Restore (COMNFR-07)
+
+Project menggunakan SQLite — backup dilakukan dengan menyalin file database.
+
+### Membuat Backup
+
+```bash
+php artisan db:backup
+```
+
+File backup disimpan di `storage/backups/backup-YYYY-MM-DD-HHmmss.sqlite`.  
+Secara default, **7 backup terbaru** disimpan; backup lama otomatis dihapus.
+
+Untuk menyimpan lebih banyak:
+```bash
+php artisan db:backup --keep=14
+```
+
+### Restore dari Backup
+
+```bash
+# Pilih interaktif dari daftar backup tersedia
+php artisan db:restore
+
+# Atau langsung tunjuk file-nya
+php artisan db:restore --file=backup-2026-07-28-120000.sqlite
+```
+
+> ⚠️ Sebelum menimpa database aktif, command ini otomatis membuat **safety backup** (`pre-restore-*.sqlite`).
+
+### Verifikasi Setelah Restore
+
+```bash
+php artisan db:verify
+```
+
+Output menampilkan jumlah record per tabel inti (outlets, users, transactions, shifts, dll).  
+Pastikan semua baris menunjukkan status **✅ OK**.
+
+### Jadwal Backup yang Disarankan
+
+| Lingkungan | Frekuensi | Cara |
+|---|---|---|
+| Development | Manual sebelum demo / sebelum `migrate:fresh` | `php artisan db:backup` |
+| Staging | Harian (malam hari) | Task Scheduler / cron |
+| Pilot / Demo | Sebelum & sesudah sesi demo | `php artisan db:backup` |
+
+Untuk backup otomatis harian di Linux/Mac, tambahkan ke crontab:
+```bash
+0 2 * * * cd /path/to/pos-api && php artisan db:backup >> /dev/null 2>&1
+```
+
+---
+
+## Known Limitations
+
+| # | Keterbatasan | Catatan |
+|---|---|---|
+| 1 | **Offline Queue** (POSFR-14) | Field `sync_status` sudah ada tapi antrian offline belum fungsional |
+| 2 | **Time window refund** (POSFR-09) | Belum ada batas waktu maksimum untuk refund |
+| 3 | **Notifikasi** (COMFR-05) | Belum diimplementasikan (email/push/messaging) |
+| 4 | **Diskon per item** (POSFR-04) | Diskon hanya di level transaksi, bukan per item |
+| 5 | **TLS** (COMNFR-01) | Diserahkan ke konfigurasi deployment |
+
+---
+
+## Struktur Folder Penting
+
+```
+app/
+├── Console/Commands/
+│   ├── BackupDatabase.php   ← php artisan db:backup
+│   ├── RestoreDatabase.php  ← php artisan db:restore
+│   └── VerifyDatabase.php   ← php artisan db:verify
+├── Http/Controllers/Api/    ← semua endpoint API
+├── Models/                  ← Eloquent models
+└── Services/
+    ├── AuditLogger.php      ← pencatat audit trail
+    └── OutletContext.php    ← resolver outlet aktif
+
+database/
+├── migrations/              ← skema tabel
+├── seeders/                 ← data awal (roles, admin, produk contoh)
+└── database.sqlite          ← file database (jangan di-commit ke git!)
+
+storage/
+└── backups/                 ← hasil backup db:backup
+
+routes/
+└── api.php                  ← semua route API
+```
+
+---
+
+## Tim
+
+| Nama | Peran | Durasi |
+|---|---|---|
+| Mufid Athooyaa | UI/UX | 2 bulan |
+| Muhamad Firdaus | Frontend Web | 1 bulan |
+| Reihan Diaz Pramudya | Backend | 3 bulan |
+| Tegar Desduido Hasbing Mulia | Backend | 3 bulan |
+
+**Mentor:** Dsolve Studio — Prigel Unnestech Batch 7
+
 
 ## About Laravel
 

@@ -42,7 +42,7 @@ export function InventorySummary() {
 
   return (
     <>
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi icon={Package} label="Total Produk Aktif" value={totalProduk} tone="blue" />
         <Kpi icon={Boxes} label="Nilai Persediaan" value={formatIDR(nilaiPersediaan)} note="Berdasarkan harga jual" tone="orange" />
         <Kpi icon={AlertTriangle} label="Stok Rendah" value={stokRendah.length} note="Perlu segera dipesan" tone="amber" />

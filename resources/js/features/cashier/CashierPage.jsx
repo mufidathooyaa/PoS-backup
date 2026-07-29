@@ -13,6 +13,7 @@ import { BarcodeScannerModal } from "../../components/ui/BarcodeScannerModal";
 import qrisImage from "../../assets/qris.jpeg";
 import { downloadReceiptPdf } from "../../lib/receiptPdf";
 import { PasswordInput } from "../../components/ui/PasswordInput";
+import { saveCache, getCache, addToOfflineQueue, getOfflineQueue, removeOfflineQueueItem } from "../../lib/offlineManager";
 
 export function CashierPage() {
   const { user, activeOutlet } = useAuth();
@@ -26,6 +27,18 @@ export function CashierPage() {
   const [discountRuleId, setDiscountRuleId] = useState(null);
   const [heldList, setHeldList] = useState([]);
   const [loadingPage, setLoadingPage] = useState(true);
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  useEffect(() => {
+    const setOnline = () => setIsOnline(true);
+    const setOffline = () => setIsOnline(false);
+    window.addEventListener("online", setOnline);
+    window.addEventListener("offline", setOffline);
+    return () => {
+      window.removeEventListener("online", setOnline);
+      window.removeEventListener("offline", setOffline);
+    }
+  }, []);
 
   const [cart, setCart] = useState([]);
   const [query, setQuery] = useState("");
@@ -71,8 +84,24 @@ export function CashierPage() {
       if (paymentRes.payment_methods.length) {
         setPaymentMethodId((prev) => prev ?? paymentRes.payment_methods[0].id);
       }
+      
+      saveCache("catalogRes", catalogRes);
+      saveCache("paymentRes", paymentRes);
+      saveCache("taxRes", taxRes);
+      saveCache("discountRes", discountRes);
     } catch (err) {
-      toast(err.message || "Gagal memuat data kasir", "danger");
+      if (!navigator.onLine || err.message === "Failed to fetch") {
+        toast("Sistem Offline. Menggunakan data tersimpan.", "warning");
+        setCatalog(getCache("catalogRes")?.products || []);
+        setPaymentMethods(getCache("paymentRes")?.payment_methods || []);
+        setTaxRule(getCache("taxRes")?.tax_rule || null);
+        const dr = getCache("discountRes")?.discount_rules || [];
+        setDiscountRules(dr);
+        setDiscountRules(dr);
+        setDiscountRuleId(prev => prev ?? null);
+      } else {
+        toast(err.message || "Gagal memuat data kasir", "danger");
+      }
     }
 
     try {
@@ -80,8 +109,13 @@ export function CashierPage() {
           outlet_id: activeOutlet?.id ?? user?.outlet_id,
       });
       setShift(shiftRes.shift);
+      saveCache("shiftRes", shiftRes);
     } catch (err) {
-      toast(err.message || "Gagal memuat status shift", "danger");
+      if (!navigator.onLine || err.message === "Failed to fetch") {
+        setShift(getCache("shiftRes")?.shift || null);
+      } else {
+        toast(err.message || "Gagal memuat status shift", "danger");
+      }
     }
     setLoadingPage(false);
   }, [toast]);
@@ -109,8 +143,13 @@ export function CashierPage() {
       if (existing) {
         return c.map((x) => (x.product_id === p.id ? { ...x, qty: x.qty + 1 } : x));
       }
-      return [...c, { product_id: p.id, nama: p.nama, harga: p.harga, unit: p.unit, qty: 1, stok_tersedia: p.stok_tersedia, track_stock: p.track_stock }];
+      // discount_rule_id: null = tanpa diskon per item (bisa diubah dari keranjang)
+      return [...c, { product_id: p.id, nama: p.nama, harga: p.harga, unit: p.unit, qty: 1, stok_tersedia: p.stok_tersedia, track_stock: p.track_stock, discount_rule_id: null }];
     });
+  };
+
+  const setItemDiscount = (productId, ruleId) => {
+    setCart((c) => c.map((x) => x.product_id === productId ? { ...x, discount_rule_id: ruleId } : x));
   };
 
   const changeQty = (id, delta) => {
@@ -181,7 +220,66 @@ export function CashierPage() {
   const selectedMethodName = paymentMethods.find((m) => m.id === paymentMethodId)?.nama;
   const isTunai = selectedMethodName === "Tunai";
 
-  const subtotal = cart.reduce((s, p) => s + p.harga * p.qty, 0);
+  // Hitung diskon per item, lalu subtotal bersih
+  const cartWithDiscount = cart.map((p) => {
+    let rule = discountRules.find((d) => d.id === p.discount_rule_id);
+    
+    if (!rule) {
+      rule = discountRules
+        .filter(d => d.product_id === p.product_id && ['tiering', 'bogo'].includes(d.kategori) && d.min_qty <= p.qty && (!d.max_qty || d.max_qty >= p.qty))
+        .sort((a, b) => b.min_qty - a.min_qty)[0];
+        
+      if (!rule) {
+        rule = discountRules.find(d => d.product_id === p.product_id && d.kategori === 'item');
+      }
+    }
+
+    const hargaSatuan = p.harga;
+    const qty = p.qty;
+    let diskonItem = 0;
+
+    if (rule) {
+      if (rule.kategori === 'item') {
+        const qtyDiskon = rule.max_qty ? Math.min(qty, rule.max_qty) : qty;
+        if (rule.tipe === "persentase") {
+          diskonItem = (hargaSatuan * qtyDiskon) * (rule.nilai / 100);
+        } else {
+          diskonItem = rule.nilai * qtyDiskon;
+        }
+      } else if (rule.kategori === 'tiering') {
+        if (rule.tipe === "harga_baru") {
+          const diskonPerItem = Math.max(0, hargaSatuan - rule.nilai);
+          diskonItem = diskonPerItem * qty;
+        } else if (rule.tipe === "persentase") {
+          diskonItem = (hargaSatuan * qty) * (rule.nilai / 100);
+        } else {
+          diskonItem = rule.nilai * qty;
+        }
+      } else if (rule.kategori === 'bogo') {
+        const bundleSize = rule.min_qty + rule.get_qty;
+        if (bundleSize > 0) {
+          const jumlahBundle = Math.floor(qty / bundleSize);
+          const qtyDapatDiskon = jumlahBundle * rule.get_qty;
+          if (rule.tipe === "persentase") {
+            diskonItem = (hargaSatuan * qtyDapatDiskon) * (rule.nilai / 100);
+          } else {
+            diskonItem = rule.nilai * qtyDapatDiskon;
+          }
+        }
+      } else {
+        const hargaKotor = hargaSatuan * qty;
+        diskonItem = rule.tipe === "persentase" ? hargaKotor * (rule.nilai / 100) : Math.min(Number(rule.nilai), hargaKotor);
+      }
+    }
+
+    diskonItem = Math.min(diskonItem, hargaSatuan * qty);
+    return { ...p, diskonItem, auto_discount_rule: rule, totalBaris: (hargaSatuan * qty) - diskonItem };
+  });
+
+  const subtotal = cartWithDiscount.reduce((s, p) => s + p.totalBaris, 0);
+  const subtotalKotor = cartWithDiscount.reduce((s, p) => s + p.harga * p.qty, 0); // sebelum diskon item, untuk tampilan
+  const totalDiskonItem = cartWithDiscount.reduce((s, p) => s + p.diskonItem, 0);
+
   const selectedDiscount = discountRules.find((d) => d.id === discountRuleId);
   const discountAmount = selectedDiscount
     ? (selectedDiscount.tipe === "persentase" ? Math.round(subtotal * (selectedDiscount.nilai / 100)) : Number(selectedDiscount.nilai))
@@ -213,16 +311,28 @@ export function CashierPage() {
     try {
       const payload = {
         idempotency_key: crypto.randomUUID(),
-        items: cart.map((x) => ({ 
-          product_id: x.product_id, 
-          jumlah: x.qty, 
+        items: cart.map((x) => ({
+          product_id: x.product_id,
+          jumlah: x.qty,
           price_override_token: x.override_token ?? undefined,
+          discount_rule_id: x.discount_rule_id ?? undefined, // diskon per item
         })),
         tax_rule_id: taxRule?.id ?? null,
         discount_rule_id: discountRuleId,
         payment_method_id: paymentMethodId,
         jumlah_dibayar: isTunai ? Number(cash) : grandTotalEstimate,
       };
+
+      if (!isOnline) {
+        addToOfflineQueue(payload);
+        const queue = getOfflineQueue();
+        setSuccessResult(queue[queue.length - 1]._mockResult);
+        setCart([]);
+        setCash("");
+        toast("Offline: Transaksi disimpan di antrean lokal", "warning");
+        return true;
+      }
+
       const res = await api.post("/transactions", payload);
       setSuccessResult(res.transaction);
       setCart([]);
@@ -230,11 +340,58 @@ export function CashierPage() {
       await loadAll(); 
       return true; // Sukses
     } catch (err) {
+      if (err.message === "Failed to fetch") {
+        const payloadQueue = {
+          idempotency_key: crypto.randomUUID(),
+          items: cart.map((x) => ({
+            product_id: x.product_id,
+            jumlah: x.qty,
+            price_override_token: x.override_token ?? undefined,
+            discount_rule_id: x.discount_rule_id ?? undefined,
+          })),
+          tax_rule_id: taxRule?.id ?? null,
+          discount_rule_id: discountRuleId,
+          payment_method_id: paymentMethodId,
+          jumlah_dibayar: isTunai ? Number(cash) : grandTotalEstimate,
+        };
+        addToOfflineQueue(payloadQueue);
+        const queue = getOfflineQueue();
+        setSuccessResult(queue[queue.length - 1]._mockResult);
+        setCart([]);
+        setCash("");
+        toast("Koneksi terputus: Transaksi disimpan di antrean lokal", "warning");
+        return true;
+      }
       toast(err.message || "Transaksi gagal diproses", "danger");
       return false; // Gagal API
     } finally {
       setProcessing(false);
     }
+  };
+
+  const syncOfflineQueue = async () => {
+    if (!isOnline) return toast("Sistem masih offline", "danger");
+    const q = getOfflineQueue();
+    if (q.length === 0) return;
+    setProcessing(true);
+    let successCount = 0;
+    for (const trx of q) {
+      try {
+        const payload = { ...trx };
+        delete payload.is_offline;
+        delete payload.offline_timestamp;
+        delete payload._mockResult;
+        await api.post("/transactions", payload);
+        removeOfflineQueueItem(trx.idempotency_key);
+        successCount++;
+      } catch (err) {
+        // jika sudah diproses, API mungkin melempar error atau sukses (idempotency key), hapus saja bila 200 OK (ditangani trycatch)
+        console.error("Gagal sync transaksi", err);
+      }
+    }
+    setProcessing(false);
+    toast(`Berhasil sinkronisasi ${successCount} transaksi dari ${q.length} antrean`);
+    if (successCount > 0) loadAll();
   };
 
   const handlePayClick = () => {
@@ -336,11 +493,32 @@ export function CashierPage() {
   }
 
   return (
-    <div className="-m-5 flex h-[calc(100vh-64px)] overflow-hidden">
+    <div className="-m-5 flex h-[calc(100vh-64px)] flex-col lg:flex-row overflow-hidden">
       <section className="flex min-w-0 flex-1 flex-col border-r bg-canvas p-4">
         <div className="mb-3 flex items-start justify-between">
-          <div><h1 className="page-title">Kasir</h1><p className="page-subtitle">Pilih produk atau scan barcode</p></div>
-          <span className={`badge ${shiftOpen ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"}`}>{shiftOpen ? "Shift Aktif" : "Shift Belum Dibuka"}</span>
+          <div>
+            <h1 className="page-title flex items-center gap-2">
+              Kasir
+              {isOnline ? (
+                <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Online</span>
+              ) : (
+                <span className="rounded bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">Offline</span>
+              )}
+            </h1>
+            <p className="page-subtitle">Pilih produk atau scan barcode</p>
+          </div>
+          <div className="flex gap-2">
+            {getOfflineQueue().length > 0 && (
+               <button 
+                 onClick={syncOfflineQueue} 
+                 disabled={!isOnline || processing} 
+                 className="badge bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 disabled:opacity-50 flex items-center gap-1"
+               >
+                 <RefreshCw size={12} className={processing ? "animate-spin" : ""} /> Sync ({getOfflineQueue().length})
+               </button>
+            )}
+            <span className={`badge ${shiftOpen ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"}`}>{shiftOpen ? "Shift Aktif" : "Shift Belum Dibuka"}</span>
+          </div>
         </div>
         {!shiftOpen && (
           <div className="mb-3 flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
@@ -360,7 +538,7 @@ export function CashierPage() {
             <button key={c} onClick={() => setCategoryFilter(c)} className={`shrink-0 badge px-3 py-2 ${categoryFilter === c ? "bg-navy text-white" : "border bg-white text-slate-600"}`}>{c}</button>
           ))}
         </div>
-        <div className="grid flex-1 grid-cols-4 content-start gap-2 overflow-auto pr-1">
+        <div className="grid flex-1 grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 content-start gap-2 overflow-auto pr-1">
           {filteredCatalog.map((p) => (
             <button key={p.id} onClick={() => addToCart(p)} className="card min-h-32 p-3 text-left hover:border-orange hover:shadow-md">
               <span className="grid h-9 w-9 place-items-center rounded-lg bg-blue-50 text-blue-600"><Package size={17} /></span>
@@ -373,7 +551,7 @@ export function CashierPage() {
         </div>
       </section>
 
-      <aside className="flex w-[390px] shrink-0 flex-col bg-white">
+      <aside className="flex h-1/2 lg:h-full w-full lg:w-[390px] shrink-0 flex-col bg-white border-t lg:border-t-0">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <div><h2 className="text-sm font-bold">Keranjang</h2><p className="text-[11px] text-slate-500">{cart.reduce((s, x) => s + x.qty, 0)} item</p></div>
           <div className="flex gap-1">
@@ -396,7 +574,7 @@ export function CashierPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {cart.map((p) => (
+              {cartWithDiscount.map((p) => (
                 <div key={p.product_id} className="rounded-lg border p-3">
                    <div className="flex justify-between gap-2">
                       <div>
@@ -409,13 +587,30 @@ export function CashierPage() {
                       </div>
                       <button className="text-slate-400 hover:text-red-500" onClick={() => setCart((c) => c.filter((x) => x.product_id !== p.product_id))} aria-label={`Hapus ${p.nama} dari keranjang`}><X size={15} /></button>
                     </div>
-                  <div className="mt-3 flex items-center justify-between">
+                  {/* Dropdown diskon per item */}
+                  <div className="mt-2">
+                    <select
+                      className="input h-7 text-[11px]"
+                      value={p.discount_rule_id ?? ""}
+                      onChange={(e) => setItemDiscount(p.product_id, e.target.value ? Number(e.target.value) : null)}
+                      aria-label={`Diskon untuk ${p.nama}`}
+                    >
+                      <option value="">Otomatis / Tanpa diskon manual</option>
+                      {discountRules.filter((d) => d.kategori === "item" && !d.product_id).map((d) => (
+                        <option key={d.id} value={d.id}>{d.nama}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between">
                     <div className="flex items-center rounded-lg border">
                       <button className="p-1.5" onClick={() => changeQty(p.product_id, -1)} aria-label={`Kurangi jumlah ${p.nama}`}><Minus size={13} /></button>
                       <span className="w-8 text-center text-xs font-bold">{p.qty}</span>
                       <button className="p-1.5" onClick={() => changeQty(p.product_id, 1)} aria-label={`Tambah jumlah ${p.nama}`}><Plus size={13} /></button>
                     </div>
-                    <span className="text-xs font-bold">{formatIDR(p.harga * p.qty)}</span>
+                    <div className="text-right">
+                      {p.diskonItem > 0 && <div className="text-[10px] text-slate-400 line-through">{formatIDR(p.harga * p.qty)}</div>}
+                      <span className="text-xs font-bold">{formatIDR(p.totalBaris)}</span>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -424,13 +619,15 @@ export function CashierPage() {
         </div>
         <div className="border-t bg-slate-50 p-4">
           <div className="mb-2">
-            <label className="label">Diskon</label>
-            <select className="input h-9" value={discountRuleId ?? ""} onChange={(e) => setDiscountRuleId(Number(e.target.value))}>
-              {discountRules.map((d) => <option key={d.id} value={d.id}>{d.nama}</option>)}
+            <label className="label">Diskon Transaksi</label>
+            <select className="input h-9" value={discountRuleId ?? ""} onChange={(e) => setDiscountRuleId(Number(e.target.value) || null)}>
+              <option value="">Tanpa diskon transaksi</option>
+              {discountRules.filter((d) => d.kategori === "transaction").map((d) => <option key={d.id} value={d.id}>{d.nama}</option>)}
             </select>
           </div>
           <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between text-slate-500"><span>Subtotal</span><span>{formatIDR(subtotal)}</span></div>
+            <div className="flex justify-between text-slate-500"><span>Subtotal</span><span>{formatIDR(subtotalKotor)}</span></div>
+            {totalDiskonItem > 0 && <div className="flex justify-between text-emerald-600"><span>Diskon item</span><span>-{formatIDR(totalDiskonItem)}</span></div>}
             {discountAmount > 0 && <div className="flex justify-between text-emerald-600"><span>Diskon ({selectedDiscount?.nama})</span><span>-{formatIDR(discountAmount)}</span></div>}
             {pembulatanEstimate !== 0 && (
               <div className="flex justify-between text-slate-500"><span>Pembulatan</span><span>{pembulatanEstimate > 0 ? "+" : ""}{formatIDR(pembulatanEstimate)}</span></div>

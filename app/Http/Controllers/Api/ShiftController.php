@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use OpenApi\Attributes as OA;
+
 use App\Http\Controllers\Controller;
 use App\Models\Shift;
 use App\Models\Transaction;
@@ -13,6 +15,19 @@ use Illuminate\Support\Facades\Validator;
 
 class ShiftController extends Controller
 {
+    #[OA\Post(
+        path: "/shifts/open",
+        summary: "open endpoint",
+        tags: ["Shift"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function open(Request $request)
     {
         $user = $request->user();
@@ -48,6 +63,42 @@ class ShiftController extends Controller
         return response()->json(['message' => 'Shift berhasil dibuka', 'shift' => $shift], 201);
     }
 
+    #[OA\Post(
+        path: "/shifts/{id}/close",
+        summary: "close endpoint",
+        tags: ["Shift"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    required: ["kas_dihitung"], properties: [
+
+                        new OA\Property(property: "kas_dihitung", type: "number"),
+
+                        new OA\Property(property: "catatan_penutup", type: "string")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function close(Request $request, string $id)
     {
         $user = $request->user();
@@ -131,6 +182,19 @@ class ShiftController extends Controller
         ]);
     }
 
+    #[OA\Get(
+        path: "/shifts",
+        summary: "index endpoint",
+        tags: ["Shift"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function index(Request $request)
     {
         $user = $request->user();
@@ -158,6 +222,19 @@ class ShiftController extends Controller
         return response()->json(['shifts' => $shifts]);
     }
 
+    #[OA\Get(
+        path: "/shifts/current",
+        summary: "current endpoint",
+        tags: ["Shift"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function current(Request $request)
     {
         $user = $request->user();
@@ -180,6 +257,19 @@ class ShiftController extends Controller
         return response()->json(['shift' => $this->withLiveStats($shift)]);
     }
 
+    #[OA\Get(
+        path: "/shifts/pending-review",
+        summary: "pendingReview endpoint",
+        tags: ["Shift"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function pendingReview(Request $request)
     {
         $user = $request->user();
@@ -196,6 +286,22 @@ class ShiftController extends Controller
         return response()->json(['shifts' => $shifts]);
     }
 
+    #[OA\Post(
+        path: "/shifts/{id}/review",
+        summary: "review endpoint",
+        tags: ["Shift"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function review(Request $request, string $id)
     {
         $admin = $request->user();

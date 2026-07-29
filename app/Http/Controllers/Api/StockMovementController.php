@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use OpenApi\Attributes as OA;
+
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Inventory;
@@ -15,6 +17,19 @@ use App\Services\AuditLogger;
 
 class StockMovementController extends Controller
 {
+    #[OA\Get(
+        path: "/stock-movements",
+        summary: "index endpoint",
+        tags: ["StockMovement"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function index(Request $request)
     {
         $user = $request->user();
@@ -36,6 +51,44 @@ class StockMovementController extends Controller
         return response()->json(['movements' => $query->paginate(50)]);
     }
 
+    #[OA\Post(
+        path: "/products/{id}/stock-receipt",
+        summary: "receipt endpoint",
+        tags: ["StockMovement"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    required: ["jumlah"], properties: [
+
+                        new OA\Property(property: "jumlah", type: "number"),
+
+                        new OA\Property(property: "sumber", type: "string"),
+
+                        new OA\Property(property: "alasan", type: "string")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function receipt(Request $request, string $id)
     {
         $user = $request->user();
@@ -89,6 +142,42 @@ class StockMovementController extends Controller
         return response()->json(['message' => 'Penerimaan stok berhasil dicatat'], 201);
     }
 
+    #[OA\Post(
+        path: "/products/{id}/stock-adjustment",
+        summary: "adjustment endpoint",
+        tags: ["StockMovement"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    required: ["stok_fisik", "alasan"], properties: [
+
+                        new OA\Property(property: "stok_fisik", type: "number"),
+
+                        new OA\Property(property: "alasan", type: "string")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function adjustment(Request $request, string $id)
     {
         $user = $request->user();
@@ -161,6 +250,19 @@ class StockMovementController extends Controller
         ], 201);
     }
 
+    #[OA\Get(
+        path: "/stock-adjustments/pending",
+        summary: "pendingAdjustments endpoint",
+        tags: ["StockMovement"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function pendingAdjustments(Request $request)
     {
         $movements = StockMovement::with('product', 'user')
@@ -173,6 +275,22 @@ class StockMovementController extends Controller
         return response()->json(['pending' => $movements]);
     }
 
+    #[OA\Post(
+        path: "/stock-movements/{id}/approve",
+        summary: "approveAdjustment endpoint",
+        tags: ["StockMovement"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function approveAdjustment(Request $request, string $id)
     {
         $user = $request->user();
@@ -204,6 +322,22 @@ class StockMovementController extends Controller
         return response()->json(['message' => 'Penyesuaian stok disetujui dan diterapkan']);
     }
 
+    #[OA\Post(
+        path: "/stock-movements/{id}/reject",
+        summary: "rejectAdjustment endpoint",
+        tags: ["StockMovement"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function rejectAdjustment(Request $request, string $id)
     {
         $user = $request->user();
@@ -230,6 +364,43 @@ class StockMovementController extends Controller
     // Operator memasukkan hasil hitung fisik untuk banyak produk sekaligus dalam 1 sesi;
     // hanya produk yang selisih dari hasil hitungnya != 0 yang menghasilkan movement.
     // Produk dengan selisih 0 dianggap "sudah sesuai" dan tidak menghasilkan record apa pun.
+    #[OA\Post(
+        path: "/stock-opname",
+        summary: "opname endpoint",
+        tags: ["StockMovement"],
+        security: [["bearerAuth" => []]],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    required: ["catatan_sesi", "items", "items.*.product_id", "items.*.stok_fisik"], properties: [
+
+                        new OA\Property(property: "catatan_sesi", type: "string"),
+
+                        new OA\Property(property: "items", type: "string"),
+
+                        new OA\Property(property: "items.*.product_id", type: "string"),
+
+                        new OA\Property(property: "items.*.stok_fisik", type: "number")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function opname(Request $request)
     {
         $user = $request->user();

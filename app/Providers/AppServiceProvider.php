@@ -20,6 +20,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        URL::forceScheme('https');
+        // Hanya paksakan HTTPS jika tidak berjalan di localhost/127.0.0.1
+        // (Bermanfaat jika diakses lewat ngrok, tapi tidak merusak local serve)
+        $host = request()->getHost();
+        if ($host !== 'localhost' && $host !== '127.0.0.1') {
+            URL::forceScheme('https');
+        }
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use OpenApi\Attributes as OA;
+
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Services\OutletContext;
@@ -10,6 +12,19 @@ use Illuminate\Support\Facades\Validator;
 
 class CategoryController extends Controller
 {
+    #[OA\Get(
+        path: "/categories",
+        summary: "index endpoint",
+        tags: ["Category"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function index(Request $request)
     {
         $outletId = OutletContext::resolve($request);
@@ -17,6 +32,37 @@ class CategoryController extends Controller
         return response()->json(['categories' => Category::where('outlet_id', $outletId)->orderBy('nama')->get()]);
     }
 
+    #[OA\Post(
+        path: "/categories",
+        summary: "store endpoint",
+        tags: ["Category"],
+        security: [["bearerAuth" => []]],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    required: ["nama"], properties: [
+
+                        new OA\Property(property: "nama", type: "string")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function store(Request $request)
     {
         $outletId = OutletContext::resolve($request);
@@ -39,6 +85,40 @@ class CategoryController extends Controller
         return response()->json(['message' => 'Kategori berhasil dibuat', 'category' => $category], 201);
     }
 
+    #[OA\Put(
+        path: "/categories/{id}",
+        summary: "update endpoint",
+        tags: ["Category"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    required: ["nama"], properties: [
+
+                        new OA\Property(property: "nama", type: "string")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function update(Request $request, int $id)
     {
         $outletId = OutletContext::resolve($request);
@@ -67,6 +147,22 @@ class CategoryController extends Controller
         return response()->json(['message' => 'Kategori berhasil diperbarui', 'category' => $category]);
     }
 
+    #[OA\Post(
+        path: "/categories/{id}/toggle-active",
+        summary: "toggleActive endpoint",
+        tags: ["Category"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function toggleActive(Request $request, string $id)
     {
         $outletId = OutletContext::resolve($request);

@@ -68,7 +68,8 @@ export function StockReceipt() {
       </form>
       <div className="card col-span-8 overflow-hidden">
         <div className="p-4"><h3 className="text-sm font-bold">Penerimaan Terbaru</h3></div>
-        <table className="w-full">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[700px]">
           <thead className="table-head"><tr><th className="px-4 py-3">Produk</th><th>Jumlah</th><th>Oleh</th><th>Waktu</th></tr></thead>
           <tbody>
             {history.map((m) => (
@@ -82,6 +83,7 @@ export function StockReceipt() {
             {history.length === 0 && <tr><td colSpan={4} className="table-cell text-center text-slate-400">Belum ada penerimaan</td></tr>}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

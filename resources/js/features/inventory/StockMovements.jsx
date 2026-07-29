@@ -43,14 +43,15 @@ export function StockMovements() {
 
   return (
     <div className="card overflow-hidden">
-      <div className="flex items-center justify-between p-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3">
         <h3 className="text-sm font-bold">Pergerakan Stok</h3>
-        <select className="input h-9 w-48" value={filterJenis} onChange={(e) => setFilterJenis(e.target.value)}>
+        <select className="input h-9 w-full sm:w-48" value={filterJenis} onChange={(e) => setFilterJenis(e.target.value)}>
           <option value="">Semua jenis</option>
           {Object.entries(JENIS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
-      <table className="w-full">
+      <div className="overflow-x-auto">
+      <table className="w-full min-w-[700px]">
         <thead className="table-head"><tr><th className="px-4 py-3">Produk</th><th>Tipe</th><th>Perubahan</th><th>Oleh</th><th>Waktu</th></tr></thead>
         <tbody>
           {loading && <tr><td colSpan={5} className="table-cell text-center text-slate-400">Memuat...</td></tr>}
@@ -66,6 +67,7 @@ export function StockMovements() {
           {!loading && movements.length === 0 && <tr><td colSpan={5} className="table-cell text-center text-slate-400">Belum ada pergerakan stok</td></tr>}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

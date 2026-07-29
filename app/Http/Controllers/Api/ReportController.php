@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use OpenApi\Attributes as OA;
+
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
@@ -12,6 +14,19 @@ use Illuminate\Support\Facades\Validator;
 
 class ReportController extends Controller
 {
+    #[OA\Get(
+        path: "/reports/daily",
+        summary: "daily endpoint",
+        tags: ["Report"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function daily(Request $request)
     {
         $user = $request->user();
@@ -108,6 +123,19 @@ class ReportController extends Controller
         ]);
     }
 
+    #[OA\Get(
+        path: "/reports/daily/export",
+        summary: "dailyExport endpoint",
+        tags: ["Report"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function dailyExport(Request $request)
     {
         $user = $request->user();

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
@@ -8,16 +8,17 @@ import { AppShell } from "./components/layout/AppShell";
 import { Login } from "./components/layout/Login";
 import { Register } from "./components/layout/Register";
 import { Unauthorized } from "./components/layout/Unauthorized";
-import { Dashboard } from "./features/dashboard/Dashboard";
-import { UsersPage } from "./features/users/UsersPage";
-import { OutletsPage } from "./features/outlets/OutletsPage";
-import { ShiftPage } from "./features/shift/ShiftPage";
-import { TransactionsPage } from "./features/transactions/TransactionsPage";
-import { CashierPage } from "./features/cashier/CashierPage";
-import { ReportsPage } from "./features/reports/ReportsPage";
-import { InventoryPage } from "./features/inventory/InventoryPage";
-import { AuditLogPage } from "./features/audit/AuditLogPage";
-import { ObservabilityPage } from "./features/observability/ObservabilityPage";
+const Dashboard = lazy(() => import("./features/dashboard/Dashboard").then(m => ({ default: m.Dashboard })));
+const UsersPage = lazy(() => import("./features/users/UsersPage").then(m => ({ default: m.UsersPage })));
+const OutletsPage = lazy(() => import("./features/outlets/OutletsPage").then(m => ({ default: m.OutletsPage })));
+const ShiftPage = lazy(() => import("./features/shift/ShiftPage").then(m => ({ default: m.ShiftPage })));
+const TransactionsPage = lazy(() => import("./features/transactions/TransactionsPage").then(m => ({ default: m.TransactionsPage })));
+const CashierPage = lazy(() => import("./features/cashier/CashierPage").then(m => ({ default: m.CashierPage })));
+const ReportsPage = lazy(() => import("./features/reports/ReportsPage").then(m => ({ default: m.ReportsPage })));
+const InventoryPage = lazy(() => import("./features/inventory/InventoryPage").then(m => ({ default: m.InventoryPage })));
+const AuditLogPage = lazy(() => import("./features/audit/AuditLogPage").then(m => ({ default: m.AuditLogPage })));
+const ObservabilityPage = lazy(() => import("./features/observability/ObservabilityPage").then(m => ({ default: m.ObservabilityPage })));
+const SettingsPage = lazy(() => import("./features/settings/SettingsPage").then(m => ({ default: m.SettingsPage })));
 
 export default function App() {
   return <AuthProvider><ToastProvider><Routes>
@@ -34,6 +35,7 @@ export default function App() {
       <Route path="/inventaris" element={<ProtectedRoute allowed={["Admin","Supervisor","Operator Inventaris"]}><InventoryPage/></ProtectedRoute>}/>
       <Route path="/audit-log" element={<ProtectedRoute allowed={["Admin","Supervisor"]}><AuditLogPage/></ProtectedRoute>}/>
       <Route path="/observability" element={<ProtectedRoute allowed={["Admin"]}><ObservabilityPage/></ProtectedRoute>}/>
+      <Route path="/pengaturan" element={<ProtectedRoute allowed={["Admin"]}><SettingsPage/></ProtectedRoute>}/>
       <Route path="/unauthorized" element={<Unauthorized/>}/>
       <Route index element={<NavigateToHome/>}/>
       <Route path="*" element={<Navigate to="/unauthorized" replace/>}/>

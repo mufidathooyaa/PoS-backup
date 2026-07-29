@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use OpenApi\Attributes as OA;
+
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Inventory;
@@ -14,6 +16,19 @@ use Illuminate\Support\Facades\Validator;
 
 class ProductController extends Controller
 {
+    #[OA\Get(
+        path: "/products",
+        summary: "index endpoint",
+        tags: ["Product"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function index(Request $request)
     {
         $outletId = OutletContext::resolve($request);
@@ -40,6 +55,22 @@ class ProductController extends Controller
         return response()->json(['products' => $query->orderBy('nama')->get()]);
     }
 
+    #[OA\Get(
+        path: "/products/{id}",
+        summary: "show endpoint",
+        tags: ["Product"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function show(Request $request, string $id)
     {
         $outletId = OutletContext::resolve($request);
@@ -51,6 +82,51 @@ class ProductController extends Controller
         return response()->json(['product' => $product]);
     }
 
+    #[OA\Post(
+        path: "/products",
+        summary: "store endpoint",
+        tags: ["Product"],
+        security: [["bearerAuth" => []]],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    required: ["category_id", "sku", "nama", "unit", "harga"], properties: [
+
+                        new OA\Property(property: "category_id", type: "number"),
+
+                        new OA\Property(property: "sku", type: "string"),
+
+                        new OA\Property(property: "barcode", type: "string"),
+
+                        new OA\Property(property: "nama", type: "string"),
+
+                        new OA\Property(property: "image_url", type: "string"),
+
+                        new OA\Property(property: "unit", type: "string"),
+
+                        new OA\Property(property: "harga", type: "number"),
+
+                        new OA\Property(property: "track_stock", type: "boolean")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function store(Request $request)
     {
         $outletId = OutletContext::resolve($request);
@@ -100,6 +176,54 @@ class ProductController extends Controller
         return response()->json(['message' => 'Produk berhasil dibuat', 'product' => $product], 201);
     }
 
+    #[OA\Put(
+        path: "/products/{id}",
+        summary: "update endpoint",
+        tags: ["Product"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    properties: [
+
+                        new OA\Property(property: "category_id", type: "number"),
+
+                        new OA\Property(property: "sku", type: "string"),
+
+                        new OA\Property(property: "barcode", type: "string"),
+
+                        new OA\Property(property: "nama", type: "string"),
+
+                        new OA\Property(property: "image_url", type: "string"),
+
+                        new OA\Property(property: "unit", type: "string"),
+
+                        new OA\Property(property: "harga", type: "number"),
+
+                        new OA\Property(property: "track_stock", type: "boolean")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function update(Request $request, string $id)
     {
         $outletId = OutletContext::resolve($request);
@@ -156,6 +280,22 @@ class ProductController extends Controller
     }
 
     // "Hapus" = arsipkan, BUKAN delete permanen (sesuai POSFR-02)
+    #[OA\Post(
+        path: "/products/{id}/archive",
+        summary: "archive endpoint",
+        tags: ["Product"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function archive(Request $request, string $id)
     {
         $outletId = OutletContext::resolve($request);
@@ -185,6 +325,22 @@ class ProductController extends Controller
         return response()->json(['message' => 'Produk berhasil diarsipkan', 'product' => $product->fresh()]);
     }
 
+    #[OA\Post(
+        path: "/products/{id}/reactivate",
+        summary: "reactivate endpoint",
+        tags: ["Product"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function reactivate(Request $request, string $id)
     {
         $outletId = OutletContext::resolve($request);
@@ -225,6 +381,42 @@ class ProductController extends Controller
     }
 
     // Set/tambah stok awal untuk produk di outlet tertentu
+    #[OA\Post(
+        path: "/products/{id}/initial-stock",
+        summary: "setInitialStock endpoint",
+        tags: ["Product"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    required: ["jumlah"], properties: [
+
+                        new OA\Property(property: "jumlah", type: "number"),
+
+                        new OA\Property(property: "stok_minimum", type: "number")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function setInitialStock(Request $request, string $id)
     {
         $user = $request->user();
@@ -279,6 +471,40 @@ class ProductController extends Controller
     // Ubah ambang stok rendah untuk produk ini di outlet tertentu.
     // Dibatasi permission manage_products di route — sesuai AC POSFR-11 "perubahan ambang dibatasi berdasarkan peran".
     // SESUDAH
+    #[OA\Post(
+        path: "/products/{id}/stock-minimum",
+        summary: "updateStockMinimum endpoint",
+        tags: ["Product"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    required: ["stok_minimum"], properties: [
+
+                        new OA\Property(property: "stok_minimum", type: "number")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function updateStockMinimum(Request $request, string $id)
     {
         $outletId = OutletContext::resolve($request);
@@ -311,6 +537,19 @@ class ProductController extends Controller
     }
 
     // Daftar produk yang stoknya di bawah/sama dengan ambang minimum (POSFR-11)
+    #[OA\Get(
+        path: "/inventory/low-stock",
+        summary: "lowStock endpoint",
+        tags: ["Product"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function lowStock(Request $request)
     {
         $outletId = OutletContext::resolve($request);
@@ -334,6 +573,19 @@ class ProductController extends Controller
     }
 
     // Ekspor CSV daftar stok rendah (AC POSFR-11: "dapat diekspor")
+    #[OA\Get(
+        path: "/inventory/low-stock/export",
+        summary: "lowStockExport endpoint",
+        tags: ["Product"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function lowStockExport(Request $request)
     {
         $outletId = OutletContext::resolve($request);
@@ -367,6 +619,19 @@ class ProductController extends Controller
     }
 
     // Endpoint katalog untuk kasir — produk & stok outlet kasir sendiri (atau outlet yang di-switch, khusus Admin)
+    #[OA\Get(
+        path: "/catalog",
+        summary: "catalog endpoint",
+        tags: ["Product"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function catalog(Request $request)
     {
         $outletId = OutletContext::resolve($request);

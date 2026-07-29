@@ -84,7 +84,7 @@ export function LowStock() {
   return (
     <div className="space-y-4">
       <div className="card overflow-hidden">
-        <div className="flex items-center justify-between p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3">
           <div className="flex items-center gap-2">
             <span className="grid h-9 w-9 place-items-center rounded-lg bg-amber-50 text-amber-600"><AlertTriangle size={16} /></span>
             <div>
@@ -96,7 +96,8 @@ export function LowStock() {
             <Download size={15} /> {exporting ? "Mengekspor..." : "Ekspor CSV"}
           </button>
         </div>
-        <table className="w-full">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[700px]">
           <thead className="table-head"><tr><th className="px-4 py-3">Produk</th><th>Kategori</th><th>Stok Saat Ini</th><th>Ambang Minimum</th></tr></thead>
           <tbody>
             {lowStockList.map((p) => (
@@ -110,18 +111,20 @@ export function LowStock() {
             {lowStockList.length === 0 && <tr><td colSpan={4} className="table-cell text-center text-slate-400">Tidak ada produk di bawah ambang stok — aman semua 🎉</td></tr>}
           </tbody>
         </table>
+        </div>
       </div>
 
       {isAdmin && (
         <div className="card overflow-hidden">
-          <div className="flex items-center justify-between p-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3">
             <div><h3 className="text-sm font-bold">Atur Ambang Stok Minimum</h3><p className="mt-1 text-xs text-slate-500">Ubah kapan sebuah produk dianggap "stok rendah" di outlet Anda</p></div>
-            <div className="relative w-64">
+            <div className="relative w-full sm:w-64">
               <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
-              <input className="input pl-8" placeholder="Cari produk..." value={search} onChange={(e) => setSearch(e.target.value)} />
+              <input className="input pl-8 w-full" placeholder="Cari produk..." value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
           </div>
-          <table className="w-full">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[700px]">
             <thead className="table-head"><tr><th className="px-4 py-3">Produk</th><th>Stok Saat Ini</th><th>Ambang Minimum</th></tr></thead>
             <tbody>
               {filteredCatalog.map((p) => (
@@ -144,6 +147,7 @@ export function LowStock() {
               {filteredCatalog.length === 0 && <tr><td colSpan={3} className="table-cell text-center text-slate-400">Tidak ada produk ditemukan</td></tr>}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

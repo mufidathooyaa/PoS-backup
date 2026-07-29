@@ -199,7 +199,7 @@ export function Dashboard() {
                 }
             />
 
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Kpi
                     icon={CircleDollarSign}
                     label="Penjualan Hari Ini"
@@ -238,8 +238,8 @@ export function Dashboard() {
                 />
             </div>
 
-            <div className="mt-3 grid grid-cols-12 gap-3">
-                <div className="card col-span-8 p-4">
+            <div className="mt-3 grid grid-cols-1 md:grid-cols-12 gap-3">
+                <div className="card md:col-span-8 p-4">
                     <div className="flex items-center justify-between">
                         <div>
                             <h3 className="text-sm font-bold">
@@ -298,7 +298,7 @@ export function Dashboard() {
                     </div>
                 </div>
 
-                <div className="card col-span-4 p-4">
+                <div className="card md:col-span-4 p-4">
                     <h3 className="text-sm font-bold">Produk Terlaris</h3>
                     <p className="mt-1 text-xs text-slate-500">
                         Berdasarkan jumlah terjual hari ini
@@ -336,7 +336,7 @@ export function Dashboard() {
                     </div>
                 </div>
 
-                <div className="card col-span-7 p-4">
+                <div className="card md:col-span-7 p-4">
                     <div className="flex items-center justify-between">
                         <h3 className="text-sm font-bold">
                             Aktivitas Sensitif Terbaru
@@ -388,7 +388,7 @@ export function Dashboard() {
                     </div>
                 </div>
 
-                <div className="card col-span-5 p-4">
+                <div className="card md:col-span-5 p-4">
                     <h3 className="text-sm font-bold">Peringatan Stok</h3>
                     <div className="mt-2">
                         {stokRendah.length === 0 && (

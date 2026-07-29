@@ -51,7 +51,7 @@ export function ObservabilityPage() {
         }
       />
 
-      <div className="card mb-3 flex items-center justify-between p-4">
+      <div className="card mb-3 flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3">
         <div className="flex items-center gap-3">
           <span className={`grid h-10 w-10 place-items-center rounded-lg ${health?.status === "ok" ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600"}`}>
             <Activity size={18} />
@@ -64,15 +64,15 @@ export function ObservabilityPage() {
         <Status value={health?.status === "ok" ? "Aktif" : "Nonaktif"} />
       </div>
 
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Kpi icon={Activity} label="Total Request" value={summary.total_requests} note={`${summary.periode_menit} menit terakhir`} tone="blue" />
         <Kpi icon={AlertTriangle} label="Tingkat Error" value={`${summary.error_rate}%`} note={`${summary.error_count} dari ${summary.total_requests} request`} tone={summary.error_rate > 5 ? "amber" : "emerald"} />
         <Kpi icon={Clock3} label="Latensi Rata-rata" value={`${summary.avg_latency_ms} ms`} tone="blue" />
         <Kpi icon={Gauge} label="Latensi p95" value={`${summary.p95_latency_ms} ms`} note="95% request lebih cepat dari ini" tone="orange" />
       </div>
 
-      <div className="mt-3 grid grid-cols-12 gap-3">
-        <div className="card col-span-6 p-4">
+      <div className="mt-3 grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div className="card md:col-span-6 p-4">
           <h3 className="text-sm font-bold">Endpoint Paling Sering Dipanggil</h3>
           <div className="mt-3 space-y-2">
             {Object.entries(summary.requests_per_endpoint).length === 0 && <p className="py-4 text-center text-xs text-slate-400">Belum ada data</p>}
@@ -85,7 +85,7 @@ export function ObservabilityPage() {
           </div>
         </div>
 
-        <div className="card col-span-6 p-4">
+        <div className="card md:col-span-6 p-4">
           <h3 className="text-sm font-bold">Error Terbaru</h3>
           <div className="mt-3 space-y-2">
             {summary.recent_errors.length === 0 && <p className="py-4 text-center text-xs text-slate-400">Tidak ada error tercatat</p>}

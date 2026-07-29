@@ -92,14 +92,15 @@ export function OutletsPage() {
       />
 
       <div className="card overflow-hidden">
-        <div className="flex items-center justify-between p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3">
           <div><h3 className="text-sm font-bold">Daftar Outlet</h3><p className="mt-1 text-xs text-slate-500">{outlets.length} outlet terdaftar</p></div>
-          <div className="relative w-64">
+          <div className="relative w-full sm:w-64">
             <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
-            <input className="input pl-8" placeholder="Cari outlet..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input className="input pl-8 w-full" placeholder="Cari outlet..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
         </div>
-        <table className="w-full">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[500px]">
           <thead className="table-head"><tr><th className="px-4 py-3">Outlet</th><th>Kode</th><th>Alamat</th><th>Status</th><th className="pr-4 text-right">Aksi</th></tr></thead>
           <tbody>
             {filteredOutlets.map((o) => {
@@ -137,6 +138,7 @@ export function OutletsPage() {
             {filteredOutlets.length === 0 && <tr><td colSpan={5} className="table-cell text-center text-slate-400">Tidak ada outlet ditemukan</td></tr>}
           </tbody>
         </table>
+        </div>
       </div>
 
       <Modal open={modal} title={editing ? "Edit Outlet" : "Tambah Outlet"} onClose={() => { setModal(false); setEditing(null); }}>

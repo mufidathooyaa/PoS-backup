@@ -170,7 +170,7 @@ export function ShiftPage() {
                 }
             />
 
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Kpi
                     icon={Clock3}
                     label={
@@ -223,7 +223,8 @@ export function ShiftPage() {
                     {pendingReviews.length === 0 ? (
                         <p className="bg-white p-4 text-center text-xs text-slate-400">Tidak ada shift yang perlu ditinjau</p>
                     ) : (
-                    <table className="w-full bg-white">
+                    <div className="overflow-x-auto">
+                    <table className="w-full bg-white min-w-[600px]">
                         <thead className="table-head">
                             <tr>
                                 <th className="px-4 py-3">Kasir</th>
@@ -279,6 +280,7 @@ export function ShiftPage() {
                             ))}
                         </tbody>
                     </table>
+                    </div>
                     )}
                 </div>
             )}
@@ -292,7 +294,8 @@ export function ShiftPage() {
                             : "Riwayat Shift Saya"}
                     </h3>
                 </div>
-                <table className="w-full">
+                <div className="overflow-x-auto">
+                <table className="w-full min-w-[600px]">
                     <thead className="table-head">
                         <tr>
                             <th className="px-4 py-3">Kasir</th>
@@ -386,6 +389,7 @@ export function ShiftPage() {
                         )}
                     </tbody>
                 </table>
+                </div>
             </div>
 
             <Modal

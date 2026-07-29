@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use OpenApi\Attributes as OA;
+
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
@@ -114,6 +116,22 @@ class TransactionActionController extends Controller
         }
         if ($originalTransaction->status !== 'completed') {
             return response()->json(['message' => "Transaksi berstatus '{$originalTransaction->status}' tidak bisa direfund"], 422);
+        }
+
+        // POSFR-09: Validasi jendela waktu refund.
+        // - Admin (pemilik toko) bebas refund kapan saja tanpa batasan waktu.
+        // - Supervisor dibatasi oleh REFUND_WINDOW_DAYS — mereka staff, bukan pemilik.
+        $isSupervisor = $user->role?->nama_peran === 'Supervisor';
+        if ($isSupervisor) {
+            $windowDays = (int) config('pos.refund_window_days', 30);
+            $batasWaktu = $originalTransaction->timestamp->addDays($windowDays);
+            if (now()->gt($batasWaktu)) {
+                return response()->json([
+                    'message'        => "Refund tidak dapat dilakukan. Transaksi ini sudah melewati batas waktu refund ({$windowDays} hari). Hubungi Admin jika perlu pengecualian.",
+                    'transaksi_pada' => $originalTransaction->timestamp->toDateTimeString(),
+                    'batas_refund'   => $batasWaktu->toDateTimeString(),
+                ], 422);
+            }
         }
 
         $shift = Shift::where('user_id', $user->id)->where('status', 'OPEN')->first();
@@ -245,6 +263,42 @@ class TransactionActionController extends Controller
         }
     }
 
+    #[OA\Post(
+        path: "/transactions/{id}/resume",
+        summary: "resume endpoint",
+        tags: ["TransactionAction"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    required: ["payment_method_id", "jumlah_dibayar"], properties: [
+
+                        new OA\Property(property: "payment_method_id", type: "number"),
+
+                        new OA\Property(property: "jumlah_dibayar", type: "number")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function resume(Request $request, string $id)
     {
         $user = $request->user();
@@ -336,6 +390,22 @@ class TransactionActionController extends Controller
         }
     }
 
+    #[OA\Post(
+        path: "/transactions/{id}/cancel-hold",
+        summary: "cancelHold endpoint",
+        tags: ["TransactionAction"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function cancelHold(Request $request, string $id)
     {
         $user = $request->user();

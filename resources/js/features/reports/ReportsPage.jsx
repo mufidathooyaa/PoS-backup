@@ -155,7 +155,7 @@ export function ReportsPage() {
         }
       />
 
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Kpi icon={TrendingUp} label="Penjualan Kotor" value={formatIDR(ringkasan.penjualan_kotor)} note={`${ringkasan.jumlah_transaksi} transaksi`} tone="orange" />
         <Kpi icon={CircleDollarSign} label="Penjualan Bersih" value={formatIDR(ringkasan.penjualan_bersih_setelah_refund)} note="Setelah refund" tone="emerald" />
         <Kpi icon={FileText} label="Pajak Tercatat" value={formatIDR(ringkasan.total_pajak)} note="Total periode ini" tone="blue" />

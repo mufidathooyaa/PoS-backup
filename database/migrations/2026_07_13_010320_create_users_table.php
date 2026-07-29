@@ -22,6 +22,7 @@ return new class extends Migration
             $table->string('username')->unique();
             $table->string('password_hash');
             $table->boolean('is_active')->default(true);
+            $table->timestamp('anonymized_at')->nullable(); // COMNFR-02: privasi — tandai user yang datanya sudah dianonimkan
 
             $table->timestamps();
         });

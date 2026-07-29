@@ -127,7 +127,7 @@ export function TransactionsPage() {
         actions={user.role === "Kasir" && <NavLink to="/transaksi/kasir" className="btn-primary"><Plus size={15} /> Transaksi Baru</NavLink>}
       />
 
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi icon={ReceiptText} label="Total Transaksi" value={summary.total_transaksi} note="Hari ini" tone="blue" />
         <Kpi icon={CircleDollarSign} label="Nilai Transaksi" value={formatIDR(summary.nilai_transaksi)} note="Setelah refund" tone="orange" />
         <Kpi icon={XCircle} label="Refund" value={summary.jumlah_refund} note={formatIDR(summary.total_refund)} tone="emerald" />
@@ -135,18 +135,19 @@ export function TransactionsPage() {
       </div>
 
       <div className="card mt-3 overflow-hidden">
-        <div className="flex items-center gap-3 p-4">
-          <div className="relative max-w-sm flex-1">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4">
+          <div className="relative w-full sm:max-w-sm flex-1">
             <input className="input" placeholder="Cari nomor transaksi..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <select className="input w-44" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select className="input w-full sm:w-44" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">Semua status</option>
             <option value="completed">Berhasil</option>
             <option value="void">Dibatalkan</option>
             <option value="refunded">Refund</option>
           </select>
         </div>
-        <table className="w-full">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[600px]">
           <thead className="table-head"><tr><th className="px-4 py-3">Nomor Transaksi</th><th>Waktu</th><th>Kasir</th><th>Total</th><th>Status</th><th className="pr-4 text-right">Aksi</th></tr></thead>
           <tbody>
             {loading && <tr><td colSpan={6} className="table-cell text-center text-slate-400">Memuat...</td></tr>}
@@ -163,6 +164,7 @@ export function TransactionsPage() {
             {!loading && transactions.length === 0 && <tr><td colSpan={6} className="table-cell text-center text-slate-400">Tidak ada transaksi</td></tr>}
           </tbody>
         </table>
+        </div>
       </div>
 
       <Drawer open={!!selectedId} title="Detail Transaksi" onClose={closeDetail}>

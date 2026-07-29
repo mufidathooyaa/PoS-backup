@@ -94,14 +94,15 @@ export function StockOpname() {
       </div>
 
       <div className="card overflow-hidden">
-        <div className="flex items-center justify-between p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3">
           <h3 className="text-sm font-bold">Daftar Produk ({itemsToSubmit.length} terisi)</h3>
-          <div className="relative w-64">
+          <div className="relative w-full sm:w-64">
             <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
-            <input className="input pl-8" placeholder="Cari produk..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input className="input pl-8 w-full" placeholder="Cari produk..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
         </div>
-        <table className="w-full">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[700px]">
           <thead className="table-head"><tr><th className="px-4 py-3">Produk</th><th>Stok Sistem</th><th>Stok Fisik (Hasil Hitung)</th><th>Selisih</th></tr></thead>
           <tbody>
             {filtered.map((p) => {
@@ -134,6 +135,7 @@ export function StockOpname() {
             {filtered.length === 0 && <tr><td colSpan={4} className="table-cell text-center text-slate-400">Tidak ada produk ditemukan</td></tr>}
           </tbody>
         </table>
+        </div>
         <div className="flex justify-end border-t p-4">
           <button className="btn-primary" disabled={submitting} onClick={submit}>
             {submitting ? "Memposting..." : `Posting Hasil Opname (${itemsToSubmit.length})`}

@@ -69,6 +69,8 @@ Route::middleware('auth:sanctum')->group(function () {
         ->post('/transactions/{id}/refund', [TransactionActionController::class, 'refund']);
 
     Route::get('/payment-methods', [PaymentMethodController::class, 'index']);
+
+    // Endpoint publik (semua role login) — untuk dropdown saat transaksi
     Route::get('/tax-rules/active', [TaxRuleController::class, 'active']);
     Route::get('/discount-rules/active', [DiscountRuleController::class, 'active']);
 
@@ -89,6 +91,18 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/products/{id}/reactivate', [ProductController::class, 'reactivate']);
         Route::post('/products/{id}/initial-stock', [ProductController::class, 'setInitialStock']);
         Route::post('/products/{id}/stock-minimum', [ProductController::class, 'updateStockMinimum']);
+
+        // Kelola aturan diskon — Admin buat/edit/nonaktifkan dari dashboard
+        Route::get('/discount-rules', [DiscountRuleController::class, 'index']);
+        Route::post('/discount-rules', [DiscountRuleController::class, 'store']);
+        Route::put('/discount-rules/{id}', [DiscountRuleController::class, 'update']);
+        Route::post('/discount-rules/{id}/toggle-active', [DiscountRuleController::class, 'toggleActive']);
+
+        // Kelola aturan pajak — hanya satu yang aktif sekaligus
+        Route::get('/tax-rules', [TaxRuleController::class, 'index']);
+        Route::post('/tax-rules', [TaxRuleController::class, 'store']);
+        Route::put('/tax-rules/{id}', [TaxRuleController::class, 'update']);
+        Route::post('/tax-rules/{id}/toggle-active', [TaxRuleController::class, 'toggleActive']);
     });
 
     Route::middleware('permission:adjust_stock')->group(function () {
@@ -133,5 +147,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/users', [UserController::class, 'store']);
         Route::put('/users/{id}', [UserController::class, 'update']);
         Route::post('/users/{id}/toggle-active', [UserController::class, 'toggleActive']);
+        Route::post('/users/{id}/anonymize', [UserController::class, 'anonymize']); // COMNFR-02: anonimisasi data pribadi
     });
 });

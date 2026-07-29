@@ -74,9 +74,28 @@ export function buildReceiptPdf(transaction) {
     doc.text(nama, MARGIN_X, y);
     y += nama.length * 3.2;
 
-    const qtyLabel = `${it.jumlah} x`;
-    doc.text(qtyLabel, MARGIN_X, y);
-    doc.text(formatIDR(it.total_baris ?? 0), PAGE_WIDTH - MARGIN_X, y, { align: "right" });
+    const hargaSatuan = Number(it.harga_satuan) || 0;
+    const jumlah = Number(it.jumlah) || 0;
+    const totalKotor = hargaSatuan * jumlah;
+    const diskonItem = Number(it.diskon) || 0;
+    const totalBaris = Number(it.total_baris) || 0;
+
+    const qtyLabel = `${jumlah} x @${formatIDR(hargaSatuan)}`;
+    
+    if (diskonItem > 0) {
+      doc.text(qtyLabel, MARGIN_X, y);
+      doc.text(formatIDR(totalKotor), PAGE_WIDTH - MARGIN_X, y, { align: "right" });
+      y += 3.5;
+      
+      doc.text("Diskon Item", MARGIN_X + 2, y); // indentasi sedikit
+      doc.text(`-${formatIDR(diskonItem)}`, PAGE_WIDTH - MARGIN_X, y, { align: "right" });
+      y += 3.5;
+
+      doc.text(formatIDR(totalBaris), PAGE_WIDTH - MARGIN_X, y, { align: "right" });
+    } else {
+      doc.text(qtyLabel, MARGIN_X, y);
+      doc.text(formatIDR(totalBaris), PAGE_WIDTH - MARGIN_X, y, { align: "right" });
+    }
     y += 4.5;
   });
 

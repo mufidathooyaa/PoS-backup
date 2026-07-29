@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, Suspense } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { ChevronDown, KeyRound, LogOut, Menu, Search, Store, Wifi, WifiOff } from "lucide-react";
 import { useToast } from "../../context/ToastContext";
@@ -23,6 +23,7 @@ export function AppShell() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [online, setOnline] = useState(() => localStorage.getItem("pos_offline") !== "1");
 
   const currentOutletName = activeOutlet?.nama ?? user.outlet_nama;
@@ -52,7 +53,7 @@ export function AppShell() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      <aside className={`${collapsed ? "w-[72px]" : "w-[224px]"} flex shrink-0 flex-col bg-navy text-white transition-all`}>
+      <aside className={`${collapsed ? "w-[72px]" : "w-[224px]"} hidden shrink-0 flex-col bg-navy text-white transition-all md:flex`}>
         <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-orange text-sm">▣</span>
           {!collapsed && <span className="font-bold">POS Kasir</span>}
@@ -72,6 +73,32 @@ export function AppShell() {
         </div>
       </aside>
 
+      {/* Mobile sidebar overlay */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
+          <aside className="relative z-10 flex h-full w-[260px] flex-col bg-navy text-white">
+            <div className="flex h-14 items-center gap-3 border-b border-white/10 px-4">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-orange text-sm">▣</span>
+              <span className="text-sm font-bold">POS Kasir</span>
+            </div>
+            <nav className="flex-1 space-y-1 overflow-auto p-3">
+              {menuByRole[user.role].map(([label, path, Icon]) => (
+                <NavLink key={path} to={path} onClick={() => setMobileMenuOpen(false)} className={({ isActive }) => `flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium ${isActive ? "bg-orange text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}>
+                  <Icon size={18} className="shrink-0" /> {label}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="border-t border-white/10 p-3">
+              <div className="flex items-center gap-3 rounded-lg bg-white/5 p-2">
+                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-blue-500 text-xs font-bold">{user.name.split(" ").map((n) => n[0]).slice(0, 2).join("")}</div>
+                <div className="min-w-0"><div className="truncate text-xs font-semibold">{user.name}</div><div className="truncate text-[10px] text-slate-400">{user.role}</div></div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+
       <section className="min-w-0 flex-1">
         <header className="flex h-16 items-center border-b bg-white px-5">
 
@@ -80,7 +107,7 @@ export function AppShell() {
 
             <button
               className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
-              onClick={() => setCollapsed(!collapsed)}
+              onClick={() => { if (window.innerWidth < 768) { setMobileMenuOpen(!mobileMenuOpen); } else { setCollapsed(!collapsed); } }}
             >
               <Menu size={20} />
             </button>
@@ -214,7 +241,11 @@ export function AppShell() {
           </div>
 
         </header>
-        <main className="h-[calc(100vh-64px)] overflow-auto bg-canvas p-5"><Outlet context={{ online }} /></main>
+        <main className="h-[calc(100vh-64px)] overflow-auto bg-canvas p-3 md:p-5">
+          <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-slate-500">Memuat...</div>}>
+            <Outlet context={{ online }} />
+          </Suspense>
+        </main>
       </section>
 
       <Modal open={changePasswordOpen} title="Ganti Password" onClose={() => setChangePasswordOpen(false)}>

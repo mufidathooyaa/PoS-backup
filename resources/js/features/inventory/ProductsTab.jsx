@@ -126,7 +126,7 @@ export function ProductsTab() {
     return (
         <>
             <div className="card overflow-hidden">
-                <div className="flex items-center justify-between p-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3">
                     <div>
                         <h3 className="text-sm font-bold">Manajemen Produk</h3>
                         <p className="mt-1 text-xs text-slate-500">
@@ -158,7 +158,8 @@ export function ProductsTab() {
                         Tambah Produk
                     </button>
                 </div>
-                <table className="w-full">
+                <div className="overflow-x-auto">
+                <table className="w-full min-w-[700px]">
                     <thead className="table-head">
                         <tr>
                             <th className="px-4 py-3">Produk</th>
@@ -219,6 +220,7 @@ export function ProductsTab() {
                         ))}
                     </tbody>
                 </table>
+                </div>
             </div>
 
             <Modal

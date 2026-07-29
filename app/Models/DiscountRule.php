@@ -11,16 +11,17 @@ class DiscountRule extends Model
 
     protected $fillable = [
         'nama',
-        'jenis_diskon', 
+        'kategori',
+        'tipe',
         'nilai',
-        'berlaku_mulai',
-        'berlaku_sampai',
+        'product_id',
+        'max_qty',
+        'min_qty',
+        'get_qty',
         'is_active',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
-        'berlaku_mulai' => 'datetime',
-        'berlaku_sampai' => 'datetime',
     ];
 }

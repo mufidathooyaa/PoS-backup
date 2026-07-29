@@ -1,5 +1,5 @@
 import {
-  BarChart3, Boxes, Clock3, LayoutDashboard, ReceiptText, ShieldCheck, ShoppingCart, Store, UserCog, Activity,
+  BarChart3, Boxes, Clock3, LayoutDashboard, ReceiptText, ShieldCheck, ShoppingCart, Store, UserCog, Activity, Settings,
 } from "lucide-react";
 
 export const menuByRole = {
@@ -11,6 +11,7 @@ export const menuByRole = {
     ["Transaksi", "/transaksi", ReceiptText], 
     ["Laporan", "/laporan", BarChart3],
     ["Inventaris", "/inventaris", Boxes], 
+    ["Diskon & Pajak", "/pengaturan", Settings],
     ["Audit Log", "/audit-log", ShieldCheck],
     ["Observability", "/observability", Activity],
   ],

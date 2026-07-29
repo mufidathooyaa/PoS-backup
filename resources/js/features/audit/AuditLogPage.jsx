@@ -93,7 +93,7 @@ export function AuditLogPage() {
     <>
       <PageHeader title="Audit Log" subtitle="Riwayat tindakan sensitif — tidak dapat diedit" />
 
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi icon={Activity} label="Total Aktivitas" value={totalHariIni} note="Hasil pencarian saat ini" tone="blue" />
         <Kpi icon={CheckCircle2} label="Berhasil" value={sukses} tone="emerald" />
         <Kpi icon={XCircle} label="Gagal / Ditolak" value={gagal} tone="orange" />
@@ -102,8 +102,8 @@ export function AuditLogPage() {
 
       <div className="card mt-3 overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 p-4">
-          <input className="input max-w-xs flex-1" placeholder="Cari pelaku, outlet, aksi, atau ID..." value={search} onChange={(e) => setSearch(e.target.value)} />
-          <select className="input w-52" value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
+          <input className="input flex-1" placeholder="Cari pelaku, outlet, aksi, atau ID..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <select className="input w-full sm:w-52" value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
             <option value="">Semua tindakan</option>
             {Object.entries(ACTION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
@@ -111,7 +111,8 @@ export function AuditLogPage() {
           <span className="text-xs text-slate-400">s/d</span>
           <input type="date" className="input w-40" value={tanggalSelesai} onChange={(e) => setTanggalSelesai(e.target.value)} />
         </div>
-        <table className="w-full">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[700px]">
           <thead className="table-head">
             <tr>
               <th className="px-4 py-3">Waktu</th>
@@ -139,6 +140,7 @@ export function AuditLogPage() {
             {!loading && filteredLogs.length === 0 && <tr><td colSpan={7} className="table-cell text-center text-slate-400">Tidak ada log ditemukan</td></tr>}
           </tbody>
         </table>
+        </div>
       </div>
 
       <Drawer open={!!selected} title="Detail Audit Log" onClose={() => setSelected(null)}>

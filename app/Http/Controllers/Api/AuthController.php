@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use OpenApi\Attributes as OA;
+
 use App\Http\Controllers\Controller;
 use App\Models\Outlet;
 use App\Models\Role;
@@ -16,6 +18,33 @@ class AuthController extends Controller
 {
     // Pendaftaran mandiri: bikin outlet baru + akun Admin/pemilik pertama sekaligus.
     // Endpoint publik (tidak perlu login) — dibatasi rate limit di routes/api.php.
+    #[OA\Post(
+        path: "/register",
+        operationId: "register",
+        summary: "Register new store and admin",
+        description: "Registers a new outlet along with its first admin user.",
+        tags: ["Auth"],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(
+                required: ["nama_toko","kode_toko","nama_pemilik","username","email","password","password_confirmation"],
+                properties: [
+                    new OA\Property(property: "nama_toko", type: "string", example: "Toko Berkah"),
+                    new OA\Property(property: "kode_toko", type: "string", example: "TKB"),
+                    new OA\Property(property: "alamat_toko", type: "string", example: "Jl. Sudirman 1"),
+                    new OA\Property(property: "nama_pemilik", type: "string", example: "Budi"),
+                    new OA\Property(property: "username", type: "string", example: "adminbudi"),
+                    new OA\Property(property: "email", type: "string", format: "email", example: "admin@budi.com"),
+                    new OA\Property(property: "password", type: "string", format: "password", example: "rahasia123"),
+                    new OA\Property(property: "password_confirmation", type: "string", format: "password", example: "rahasia123")
+                ]
+            )
+        ),
+        responses: [
+            new OA\Response(response: 201, description: "Successful operation"),
+            new OA\Response(response: 422, description: "Validation error")
+        ]
+    )]
     public function register(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -90,6 +119,28 @@ class AuthController extends Controller
         ], 201);
     }
 
+    #[OA\Post(
+        path: "/login",
+        operationId: "login",
+        summary: "Login to the application",
+        description: "Logs in a user using email or username and returns a token.",
+        tags: ["Auth"],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(
+                required: ["login","password"],
+                properties: [
+                    new OA\Property(property: "login", type: "string", example: "adminbudi"),
+                    new OA\Property(property: "password", type: "string", format: "password", example: "rahasia123")
+                ]
+            )
+        ),
+        responses: [
+            new OA\Response(response: 200, description: "Successful login"),
+            new OA\Response(response: 401, description: "Invalid credentials"),
+            new OA\Response(response: 422, description: "Validation error")
+        ]
+    )]
     public function login(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -135,6 +186,19 @@ class AuthController extends Controller
         ]);
     }
 
+    #[OA\Post(
+        path: "/logout",
+        summary: "logout endpoint",
+        tags: ["Auth"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function logout(Request $request)
     {
         $request->user()->currentAccessToken()->delete();
@@ -142,6 +206,19 @@ class AuthController extends Controller
         return response()->json(['message' => 'Logout berhasil']);
     }
 
+    #[OA\Get(
+        path: "/me",
+        summary: "me endpoint",
+        tags: ["Auth"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function me(Request $request)
     {
         $user = $request->user()->load('role', 'outlet');
@@ -157,6 +234,45 @@ class AuthController extends Controller
         ]);
     }
 
+    #[OA\Post(
+        path: "/price-overrides/authorize",
+        summary: "authorizePriceOverride endpoint",
+        tags: ["Auth"],
+        security: [["bearerAuth" => []]],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    required: ["login", "password", "product_id", "harga_baru", "alasan"], properties: [
+
+                        new OA\Property(property: "login", type: "string"),
+
+                        new OA\Property(property: "password", type: "string"),
+
+                        new OA\Property(property: "product_id", type: "string"),
+
+                        new OA\Property(property: "harga_baru", type: "number"),
+
+                        new OA\Property(property: "alasan", type: "string")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function authorizePriceOverride(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -217,6 +333,39 @@ class AuthController extends Controller
         ]);
     }
 
+    #[OA\Post(
+        path: "/me/change-password",
+        summary: "changePassword endpoint",
+        tags: ["Auth"],
+        security: [["bearerAuth" => []]],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    required: ["password_lama", "password_baru"], properties: [
+
+                        new OA\Property(property: "password_lama", type: "string"),
+
+                        new OA\Property(property: "password_baru", type: "string")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function changePassword(Request $request)
     {
         $validator = Validator::make($request->all(), [

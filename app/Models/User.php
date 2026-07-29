@@ -22,6 +22,7 @@ class User extends Authenticatable
         'username',
         'password_hash',
         'is_active',
+        'anonymized_at',
     ];
 
     protected $hidden = [
@@ -30,7 +31,8 @@ class User extends Authenticatable
 
     protected $casts = [
         'password_hash' => 'hashed',
-        'is_active' => 'boolean',
+        'is_active'     => 'boolean',
+        'anonymized_at' => 'datetime',
     ];
 
     protected static function boot()
@@ -58,5 +60,11 @@ class User extends Authenticatable
     public function isManagerial(): bool
     {
         return in_array($this->role?->nama_peran, ['Admin', 'Supervisor']);
+    }
+
+    // Cek apakah user ini sudah dianonimkan (COMNFR-02)
+    public function isAnonymized(): bool
+    {
+        return ! is_null($this->anonymized_at);
     }
 }

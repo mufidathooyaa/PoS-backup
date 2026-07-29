@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use OpenApi\Attributes as OA;
+
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
@@ -20,20 +22,70 @@ use Illuminate\Support\Facades\Validator;
 
 class TransactionController extends Controller
 {
+    #[OA\Post(
+        path: "/transactions",
+        summary: "store endpoint",
+        tags: ["Transaction"],
+        security: [["bearerAuth" => []]],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    required: ["idempotency_key", "items", "items.*.product_id", "items.*.jumlah", "payment_method_id", "jumlah_dibayar"], properties: [
+
+                        new OA\Property(property: "idempotency_key", type: "string"),
+
+                        new OA\Property(property: "items", type: "string"),
+
+                        new OA\Property(property: "items.*.product_id", type: "string"),
+
+                        new OA\Property(property: "items.*.jumlah", type: "number"),
+
+                        new OA\Property(property: "items.*.price_override_token", type: "string"),
+
+                        new OA\Property(property: "items.*.discount_rule_id", type: "number"),
+
+                        new OA\Property(property: "tax_rule_id", type: "number"),
+
+                        new OA\Property(property: "discount_rule_id", type: "number"),
+
+                        new OA\Property(property: "payment_method_id", type: "number"),
+
+                        new OA\Property(property: "jumlah_dibayar", type: "number")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function store(Request $request)
     {
         $user = $request->user();
 
         $validator = Validator::make($request->all(), [
-            'idempotency_key' => 'required|string',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|uuid|exists:products,id',
-            'items.*.jumlah' => 'required|integer|min:1',
+            'idempotency_key'              => 'required|string',
+            'items'                        => 'required|array|min:1',
+            'items.*.product_id'           => 'required|uuid|exists:products,id',
+            'items.*.jumlah'              => 'required|integer|min:1',
             'items.*.price_override_token' => 'nullable|string',
-            'tax_rule_id' => 'nullable|integer|exists:tax_rules,id',
-            'discount_rule_id' => 'nullable|integer|exists:discount_rules,id',
-            'payment_method_id' => 'required|integer|exists:payment_methods,id',
-            'jumlah_dibayar' => 'required|numeric|min:0',
+            'items.*.discount_rule_id'     => 'nullable|integer|exists:discount_rules,id', // POSFR-04: diskon per item
+            'tax_rule_id'                  => 'nullable|integer|exists:tax_rules,id',
+            'discount_rule_id'             => 'nullable|integer|exists:discount_rules,id',
+            'payment_method_id'            => 'required|integer|exists:payment_methods,id',
+            'jumlah_dibayar'              => 'required|numeric|min:0',
         ]);
 
         if ($validator->fails()) {
@@ -105,22 +157,92 @@ class TransactionController extends Controller
 
                         $hargaSatuan = $override['harga_baru'];
                         $overrideInfo = [
-                            'alasan' => $override['alasan'],
+                            'alasan'              => $override['alasan'],
                             'approved_by_user_id' => $override['user_id'],
                         ];
 
                         \Illuminate\Support\Facades\Cache::forget($cacheKey); // token sekali pakai
                     }
 
-                    $lineTotal = $hargaSatuan * $item['jumlah'];
+                    // POSFR-04: Hitung diskon per item dari discount_rule yang dipilih
+                    $itemDiscountRule = ! empty($item['discount_rule_id'])
+                        ? DiscountRule::find($item['discount_rule_id'])
+                        : null;
+                        
+                    // Jika tidak ada diskon manual, cari diskon otomatis berdasarkan produk dan qty (tiering/bogo)
+                    if (! $itemDiscountRule) {
+                        $itemDiscountRule = DiscountRule::where('is_active', true)
+                            ->where('product_id', $product->id)
+                            ->whereIn('kategori', ['tiering', 'bogo'])
+                            ->where('min_qty', '<=', $item['jumlah'])
+                            ->where(function ($q) use ($item) {
+                                $q->whereNull('max_qty')
+                                  ->orWhere('max_qty', '>=', $item['jumlah']);
+                            })
+                            ->orderByDesc('min_qty')
+                            ->first();
+                            
+                        // Jika tidak ada tiering, cari diskon item biasa
+                        if (! $itemDiscountRule) {
+                            $itemDiscountRule = DiscountRule::where('is_active', true)
+                                ->where('product_id', $product->id)
+                                ->where('kategori', 'item')
+                                ->first();
+                        }
+                    }
+
+                    $diskonItem = 0;
+                    if ($itemDiscountRule && $itemDiscountRule->is_active) {
+                        $qty = $item['jumlah'];
+                        
+                        if ($itemDiscountRule->kategori === 'item') {
+                            $qtyDiskon = $itemDiscountRule->max_qty ? min($qty, $itemDiscountRule->max_qty) : $qty;
+                            if ($itemDiscountRule->tipe === 'persentase') {
+                                $diskonItem = ($hargaSatuan * $qtyDiskon) * ($itemDiscountRule->nilai / 100);
+                            } else {
+                                $diskonItem = $itemDiscountRule->nilai * $qtyDiskon;
+                            }
+                        } elseif ($itemDiscountRule->kategori === 'tiering') {
+                            if ($itemDiscountRule->tipe === 'harga_baru') {
+                                $diskonPerItem = max(0, $hargaSatuan - $itemDiscountRule->nilai);
+                                $diskonItem = $diskonPerItem * $qty;
+                            } elseif ($itemDiscountRule->tipe === 'persentase') {
+                                $diskonItem = ($hargaSatuan * $qty) * ($itemDiscountRule->nilai / 100);
+                            } else {
+                                $diskonItem = $itemDiscountRule->nilai * $qty; 
+                            }
+                        } elseif ($itemDiscountRule->kategori === 'bogo') {
+                            $bundleSize = $itemDiscountRule->min_qty + $itemDiscountRule->get_qty;
+                            if ($bundleSize > 0) {
+                                $jumlahBundle = floor($qty / $bundleSize);
+                                $qtyDapatDiskon = $jumlahBundle * $itemDiscountRule->get_qty;
+                                if ($itemDiscountRule->tipe === 'persentase') {
+                                    $diskonItem = ($hargaSatuan * $qtyDapatDiskon) * ($itemDiscountRule->nilai / 100);
+                                } else {
+                                    $diskonItem = $itemDiscountRule->nilai * $qtyDapatDiskon;
+                                }
+                            }
+                        } else {
+                            $hargaKotor = $hargaSatuan * $qty;
+                            $diskonItem = $itemDiscountRule->tipe === 'persentase'
+                                ? $hargaKotor * ($itemDiscountRule->nilai / 100)
+                                : min($itemDiscountRule->nilai, $hargaKotor);
+                        }
+                        
+                        $diskonItem = min($diskonItem, $hargaSatuan * $qty);
+                    }
+
+                    $lineTotal = ($hargaSatuan * $item['jumlah']) - $diskonItem;
                     $subtotal += $lineTotal;
 
                     $itemsData[] = [
-                        'product' => $product,
-                        'jumlah' => $item['jumlah'],
-                        'harga_satuan' => $hargaSatuan,
-                        'total_baris' => $lineTotal,
-                        'override_info' => $overrideInfo,
+                        'product'          => $product,
+                        'jumlah'          => $item['jumlah'],
+                        'harga_satuan'     => $hargaSatuan,
+                        'diskon_item'      => $diskonItem,
+                        'item_discount_rule' => $itemDiscountRule,
+                        'total_baris'      => $lineTotal,
+                        'override_info'    => $overrideInfo,
                     ];
                 }
 
@@ -189,16 +311,17 @@ class TransactionController extends Controller
                     $product = $data['product'];
 
                     $transactionItem = TransactionItem::create([
-                        'transaction_id' => $transaction->id,
-                        'product_id' => $product->id,
-                        'snapshot_nama_produk' => $product->nama,
-                        'jumlah' => $data['jumlah'],
-                        'harga_satuan' => $data['harga_satuan'],
-                        'diskon' => 0,
-                        'pajak' => 0,
-                        'total_baris' => $data['total_baris'],
-                        // SESUDAH
-                        'alasan_override' => $data['override_info']['alasan'] ?? null,
+                        'transaction_id'              => $transaction->id,
+                        'product_id'                  => $product->id,
+                        'discount_rule_id'            => $data['item_discount_rule']?->id,
+                        'snapshot_nama_produk'        => $product->nama,
+                        'snapshot_nilai_diskon'       => $data['item_discount_rule']?->nilai,
+                        'jumlah'                     => $data['jumlah'],
+                        'harga_satuan'                => $data['harga_satuan'],
+                        'diskon'                      => $data['diskon_item'],   // POSFR-04: diskon per item
+                        'pajak'                       => 0,
+                        'total_baris'                 => $data['total_baris'],   // sudah bersih dari diskon item
+                        'alasan_override'             => $data['override_info']['alasan'] ?? null,
                         'override_approved_by_user_id' => $data['override_info']['approved_by_user_id'] ?? null,
                     ]);
 
@@ -261,6 +384,19 @@ class TransactionController extends Controller
         }
     }
 
+    #[OA\Get(
+        path: "/transactions",
+        summary: "index endpoint",
+        tags: ["Transaction"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function index(Request $request)
     {
         $user = $request->user();
@@ -291,6 +427,22 @@ class TransactionController extends Controller
         return response()->json(['transactions' => $query->paginate(50)]);
     }
 
+    #[OA\Get(
+        path: "/transactions/{id}",
+        summary: "show endpoint",
+        tags: ["Transaction"],
+        security: [["bearerAuth" => []]],
+        parameters: [
+            new OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "string"))
+        ],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function show(string $id)
     {
         $transaction = Transaction::with(['items.overrideApprovedBy', 'payments.paymentMethod', 'cashier', 'outlet'])->find($id);
@@ -311,6 +463,41 @@ class TransactionController extends Controller
         return response()->json(['transaction' => $transaction]);
     }
 
+    #[OA\Post(
+        path: "/transactions/hold",
+        summary: "hold endpoint",
+        tags: ["Transaction"],
+        security: [["bearerAuth" => []]],
+        
+
+            requestBody: new OA\RequestBody(
+
+                required: true,
+
+                content: new OA\JsonContent(
+
+                    required: ["items", "items.*.product_id", "items.*.jumlah"], properties: [
+
+                        new OA\Property(property: "items", type: "string"),
+
+                        new OA\Property(property: "items.*.product_id", type: "string"),
+
+                        new OA\Property(property: "items.*.jumlah", type: "number")
+
+                    ]
+
+                )
+
+            ),
+
+            responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function hold(Request $request)
     {
         $user = $request->user();
@@ -390,6 +577,19 @@ class TransactionController extends Controller
         ], 201);
     }
 
+    #[OA\Get(
+        path: "/transactions/held",
+        summary: "held endpoint",
+        tags: ["Transaction"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function held(Request $request)
     {
         $user = $request->user();
@@ -425,6 +625,19 @@ class TransactionController extends Controller
         return response()->json(['message' => 'Keranjang tertahan berhasil dibatalkan']);
     }
 
+    #[OA\Get(
+        path: "/transactions/summary",
+        summary: "summary endpoint",
+        tags: ["Transaction"],
+        security: [["bearerAuth" => []]],
+        responses: [
+            new OA\Response(response: 200, description: "Success"),
+            new OA\Response(response: 401, description: "Unauthenticated"),
+            new OA\Response(response: 403, description: "Forbidden"),
+            new OA\Response(response: 404, description: "Not Found"),
+            new OA\Response(response: 422, description: "Validation Error")
+        ]
+    )]
     public function summary(Request $request)
     {
         $user = $request->user();
